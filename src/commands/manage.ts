@@ -31,7 +31,7 @@ export async function runMenu(configPath: string, opts: { subject?: string; pdf?
     const renderer = await createPdfRenderer();
     try {
       const path = join(config.output.dir, "curriculum-menu.pdf");
-      await renderer.render(htmlDocument("Curriculum menu", menuPages(config), config.output.paper), path, config.output.paper);
+      await renderer.render(htmlDocument("Curriculum menu", menuPages(config), config.output.paper, config.output.printer), path, config.output.paper);
       log.info(`\n→ ${path}`);
     } finally {
       await renderer.close();
@@ -120,7 +120,7 @@ export async function runBinder(opts: { config: string; dataDir: string }, child
     for (const child of children) {
       const pages = binderPages(child, await store.listSheets(child.id));
       const path = join(config.output.dir, child.id, "binder-setup.pdf");
-      await renderer.render(htmlDocument(`${child.name} binder`, pages, config.output.paper), path, config.output.paper);
+      await renderer.render(htmlDocument(`${child.name} binder`, pages, config.output.paper, config.output.printer), path, config.output.paper);
       log.info(`${child.name}: cover + ${pages.length - 1} divider/log pages → ${path}`);
       written.push(path);
     }

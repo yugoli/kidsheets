@@ -2,6 +2,10 @@
 export const FONT_LINK =
   '<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap" rel="stylesheet">';
 
+/** Monochrome line-art emoji (Noto Emoji, OFL) so pictures print crisply in black and white. */
+export const BW_FONT_LINK =
+  '<link href="https://fonts.googleapis.com/css2?family=Noto+Emoji:wght@500&display=swap" rel="stylesheet">';
+
 export const CSS = String.raw`
 :root { --ink:#1b1b1b; --soft:#9e9e9e; --trace:#c9c9c9; --line:#b0bec5; --accent:#3949ab; --paper:#fff; }
 * { box-sizing: border-box; }
@@ -192,4 +196,53 @@ h3.sub, .sec h3 { font-size: 13pt; margin: 10px 0 4px; color: var(--accent); }
 .card { border: 3px solid var(--accent); border-radius: 16px; padding: 12px 16px; margin-bottom: 14px; break-inside: avoid; }
 .card .stars { font-size: 26pt; }
 .card .kid-msg { font-size: 17pt; line-height: 1.45; }
+.bw-only { display: none; }
+`;
+
+/**
+ * Black-and-white laser layer: no tints or color-coding, solid black rules, darker filled
+ * tracing gray (thin light-gray outlines break up when halftoned), outline emoji.
+ */
+export const BW_CSS = String.raw`
+:root { --ink:#000; --soft:#555; --trace:#a6a6a6; --line:#777; --accent:#000; }
+body { font-family: Andika, "Noto Emoji", "Chalkboard SE", "Comic Sans MS", "Avenir Next", sans-serif; }
+.meta, .cover-level { font-family: ui-monospace, Menlo, "Noto Emoji", monospace; }
+.bw-only { display: inline; }
+.hint, .work-label, .pnum, .hz-count, .hdr .lbl { color: #444; }
+
+.btab { background:#fff; color:#000; border:2.5px solid #000; }
+.tab-chip { background:#000; color:#fff; }
+.cover-tab { background:none; border:1.5px solid #000; border-left:10px solid #000; }
+.divider-band { background:none; border:2px solid #000; border-left:12px solid #000; }
+.instructions { background:none; border:1.5px solid #000; border-left:5px solid #000; }
+.big-idea, .big-question, .experiment { background:none; border:1.6px solid #000; }
+.big-question { border-width: 2.5px; }
+.menu-table .here { background:none; outline: 2.5px solid #000; }
+.log-table th { background:none; border-bottom: 2px solid #000; }
+.log-table th, .log-table td { border-color:#666; }
+.menu-table td, .menu-table th, .poll td, .poll th { border-bottom-color:#888; }
+.prob, .sight-row, .sentence-row { border-bottom-color:#999; }
+.reason, .passage, .story, .cmp-side, .group-ring { border-color:#666; }
+.work { border-color:#666; }
+.draw { border-color:#444; }
+.lines .line { border-bottom-color:#666; }
+.seq-blank { background:none; }
+
+.glyph, .word { border-top-color:#888; border-bottom: 1.8px solid #000; }
+.glyph::after, .word::after { border-top: 1.2px dashed #888; }
+.glyph-trace span, .word-trace span { color: var(--trace); -webkit-text-stroke: 0; }
+.tf-cell { border-color:#555; }
+
+.tzg-border { stroke:#000; stroke-width: 12; }
+.tzg-guide { stroke:#888; stroke-width: 8; stroke-dasharray: 40 30; }
+.tzg-trace path { fill:#b0b0b0; }
+.so-done { fill:#bdbdbd; }
+.so-new { fill:#000; }
+
+.swatch { background:#fff !important; width: 0.5in; height: 0.32in; border:2px solid #000; border-radius: 6px; }
+.mz-key { align-items: center; font-size: 15pt; }
+.mosaic { width: 6.6in; }
+.mz-cell { border-color:#000; }
+.mz-blank { border-color:#aaa; }
+.card { border-color:#000; }
 `;

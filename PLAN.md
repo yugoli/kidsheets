@@ -155,6 +155,13 @@ src/cli.ts                    init · generate · record · status · advance ·
   - 0.75" left margin for hole punching.
   - `--redo` now drops answer keys for sheets that no longer exist.
 
+- **2026-11-27, black-and-white laser tuning** (now the default, `output.printer: bw`)
+  - Outline emoji (Noto Emoji) in place of color emoji.
+  - Darker, solid tracing gray; black 田字格 grids and stroke order.
+  - Background tints removed; section tabs use a black outline.
+  - Coloring-key swatches are empty boxes for a grown-up to pre-color.
+  - `printer: color` restores full color.
+
 ## Your next steps
 
 1. Add your Anthropic key to `.env` yourself (choose "your own machine" when you create it): `echo 'ANTHROPIC_API_KEY=sk-ant-...' >> .env`

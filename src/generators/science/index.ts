@@ -40,7 +40,7 @@ function preReaderSheet(ctx: GenContext, t: ScienceTopic): Sheet {
     <h3 class="sub">${icons.join(" or ")}? <span class="hint">Circle one picture under each.</span></h3>
     ${grid(t.sort.items.length > 6 ? 4 : 3, cells)}
     <div class="experiment"><b>🔬 Try it together: ${t.experiment.title}</b><ol>${t.experiment.steps.map((s) => html`<li>${s}</li>`)}</ol></div>
-    ${drawBox(`✏️ ${t.draw}`, 2.1)}`;
+    ${drawBox(`✏️ ${t.draw}`, 1.9)}`;
   return {
     code: sheetCode(ctx),
     subject: "science",
@@ -70,7 +70,7 @@ const topicSheet: Generator = async (ctx): Promise<readonly Sheet[]> => {
     ${writing ? html`<div class="questions">${t.questions.map((q, i) => html`<div class="q">${i + 1}. ${q.q}${writingLines(1)}</div>`)}</div>` : ""}
     ${d >= 7 ? html`<div class="q"><b>Predict:</b> ${t.predict.q}<div class="frame">I think ____________ because ____________.</div>${writingLines(1)}</div>` : ""}
     <div class="experiment"><b>🔬 Try it: ${t.experiment.title}</b><ol>${t.experiment.steps.map((s) => html`<li>${s}</li>`)}</ol></div>
-    ${drawBox(t.draw, writing ? 1.25 : 2.4)}`;
+    ${drawBox(t.draw, writing ? 1.05 : 2.3)}`;
   const answers = [
     ...t.sort.items.map(([, label, cat]) => `${label}: ${t.sort.categories[cat]}`),
     ...(writing ? t.questions.map((q, i) => `${i + 1}. ${q.a}`) : t.questions.map((q) => `(ask aloud) ${q.q} → ${q.a}`)),

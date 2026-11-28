@@ -33,6 +33,8 @@ export const FamilyConfig = z.object({
       dir: z.string().default("output"),
       paper: z.enum(["letter", "a4"]).default("letter"),
       answerKeys: z.boolean().default(true),
+      /** bw = tuned for black-and-white laser printers (outline emoji, no tints); color = full color. */
+      printer: z.enum(["bw", "color"]).default("bw"),
     })
     .prefault({}),
   ai: z

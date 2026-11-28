@@ -52,6 +52,16 @@ Sections: ① Math `M` · ② Reading `R` · ③ Chinese `C` · ④ Science `S` 
 
 Use `generate --redo` to rebuild a day's sheets with the same numbers, for example after changing a level.
 
+## Printing
+
+The default `output.printer: bw` is tuned for black-and-white laser printers:
+- emoji print as black line art, using Noto Emoji
+- tracing gray is solid and dark enough that halftoning doesn't break it up
+- grids and rules are black, with no background tints
+- coloring-key boxes print empty, so a grown-up can color them with the right crayon first
+
+Set `printer: color` for a color printer. Print at 100% ("Actual size"); the 0.75" left margin leaves room for a hole punch.
+
 ## How difficulty works
 
 The **level** is *what* is being learned (e.g. `M-ADD10`, adding within 10). The **difficulty from 1 to 10** is *how hard* each sheet at that level is:

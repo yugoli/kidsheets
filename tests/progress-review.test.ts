@@ -271,3 +271,15 @@ describe("store.deleteSheet", () => {
     await expect(store.deleteSheet("sam", "missing")).resolves.toBeUndefined();
   });
 });
+
+describe("printer modes", () => {
+  it("bw (default) adds the outline-emoji font and B&W layer; color does not", () => {
+    const bw = htmlDocument("x", []);
+    const color = htmlDocument("x", [], "letter", "color");
+    expect(bw).toContain("Noto+Emoji");
+    expect(bw).toContain('class="bw"');
+    expect(color).not.toContain("Noto+Emoji");
+    expect(color).not.toContain("BW_CSS");
+    expect(parseFamilyConfig(YAML).output.printer).toBe("bw");
+  });
+});

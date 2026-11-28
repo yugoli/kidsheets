@@ -56,7 +56,7 @@ const themeSheet: Generator = async (ctx): Promise<readonly Sheet[]> => {
       ${s.poll.map((p) => html`<tr><td>${p}</td><td><span class="tick"></span></td><td><span class="tick"></span></td><td><span class="tick"></span></td></tr>`)}
     </table>
     ${writes ? html`<div class="q"><b>My answer to the big question:</b><div class="frame">I think ____________ because ____________.</div>${writingLines(d >= 8 ? 3 : 2)}</div>` : ""}
-    ${drawBox(s.draw, writes ? 1.6 : 2.8)}`;
+    ${drawBox(s.draw, writes ? 1.35 : 2.6)}`;
   return [
     {
       code: sheetCode(ctx),

@@ -59,7 +59,7 @@ export const CVC_WORDS: ReadonlyArray<readonly [word: string, emoji: string]> = 
   ["leg", "🦵"],
   ["pin", "📌"],
   ["jet", "✈️"],
-  ["six", "6️⃣"],
+  ["six", "⚅"],
   ["ten", "🔟"],
 ];
 

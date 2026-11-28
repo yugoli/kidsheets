@@ -37,7 +37,7 @@ function renderMosaic(m: Mosaic) {
   });
   const cols = m.cells[0]?.length ?? 8;
   const cells = m.cells.flat().map((c) => html`<span class="mz-cell${c.color === "." ? " mz-blank" : ""}">${c.label}</span>`);
-  return html`<div class="mz-key">${keyItems}</div><div class="mosaic" style="--cols:${cols}">${cells}</div>`;
+  return html`<div class="mz-key">${keyItems}<span class="hint bw-only">Grown-up: color each key box with its crayon first.</span></div><div class="mosaic" style="--cols:${cols}">${cells}</div>`;
 }
 
 const mosaicSheet: Generator = async (ctx): Promise<readonly Sheet[]> => {

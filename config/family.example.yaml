@@ -35,6 +35,7 @@ output:
   dir: output        # PDFs land in output/<child>/
   paper: letter      # letter | a4
   answerKeys: true   # separate answer-key PDF for grown-ups
+  printer: bw        # bw = tuned for black-and-white laser printers | color
 
 ai:
   text: true         # Claude: fresh passages / science / philosophy (needs ANTHROPIC_API_KEY)

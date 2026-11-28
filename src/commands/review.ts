@@ -20,15 +20,15 @@ export interface ReviewOptions {
   readonly apply?: boolean;
 }
 
-async function findChild(configPath: string, childId: string): Promise<{ child: Child; outDir: string; paper: "letter" | "a4" }> {
+async function findChild(configPath: string, childId: string): Promise<{ child: Child; outDir: string; paper: "letter" | "a4"; printer: "bw" | "color" }> {
   const config = await loadFamilyConfig(configPath);
   const child = config.children.find((c) => c.id === childId);
   if (!child) throw new Error(`No child "${childId}". Known: ${config.children.map((c) => c.id).join(", ")}`);
-  return { child, outDir: config.output.dir, paper: config.output.paper };
+  return { child, outDir: config.output.dir, paper: config.output.paper, printer: config.output.printer };
 }
 
 /** Shared tail for CLI review and chat import: save score + focus, print, optional config change, feedback card. */
-async function finish(opts: ReviewOptions, child: Child, outDir: string, paper: "letter" | "a4", record: SheetRecord, review: ReviewResult): Promise<void> {
+async function finish(opts: ReviewOptions, child: Child, outDir: string, paper: "letter" | "a4", printer: "bw" | "color", record: SheetRecord, review: ReviewResult): Promise<void> {
   const store = createProgressStore(opts.dataDir);
   await store.save(applyReview(await store.load(), record, review, today()));
 
@@ -50,7 +50,7 @@ async function finish(opts: ReviewOptions, child: Child, outDir: string, paper: 
   const renderer = await createPdfRenderer();
   try {
     const path = join(outDir, child.id, "feedback", `${today()}_${record.code.replace(/[^A-Za-z0-9-]+/g, "_")}.pdf`);
-    const doc = htmlDocument("Feedback", html`<section class="sheet">${feedbackCard({ id: child.id, name: child.name, age: child.age }, record, review)}</section>`, paper);
+    const doc = htmlDocument("Feedback", html`<section class="sheet">${feedbackCard({ id: child.id, name: child.name, age: child.age }, record, review)}</section>`, paper, printer);
     await renderer.render(doc, path, paper);
     log.info(`  → feedback card: ${path}`);
   } finally {
@@ -69,7 +69,7 @@ export async function runReview(childId: string, photoPaths: readonly string[], 
   if (!client) {
     throw new Error("Photo review needs ANTHROPIC_API_KEY in .env. Alternative: share the photos with Claude Code in chat, then run `kidsheets feedback import`.");
   }
-  const { child, outDir, paper } = await findChild(opts.config, childId);
+  const { child, outDir, paper, printer } = await findChild(opts.config, childId);
   const photos = await Promise.all(photoPaths.map(loadPhoto));
   let code = opts.sheet;
   if (!code) {
@@ -81,12 +81,12 @@ export async function runReview(childId: string, photoPaths: readonly string[], 
   const record = await recordFor(opts.dataDir, childId, code);
   log.info(`Grading ${record.code} (${record.title}) for ${child.name}…`);
   const review = await gradeSheet(client, { photos, record, childName: child.name, age: child.age });
-  await finish(opts, child, outDir, paper, record, review);
+  await finish(opts, child, outDir, paper, printer, record, review);
 }
 
 /** Import a review JSON produced elsewhere (e.g. by Claude Code reading photos in chat). */
 export async function runFeedbackImport(childId: string, jsonPath: string, opts: ReviewOptions): Promise<void> {
-  const { child, outDir, paper } = await findChild(opts.config, childId);
+  const { child, outDir, paper, printer } = await findChild(opts.config, childId);
   let data: unknown;
   try {
     data = JSON.parse(await readFile(jsonPath, "utf8"));
@@ -96,5 +96,5 @@ export async function runFeedbackImport(childId: string, jsonPath: string, opts:
   const parsed = ReviewResult.safeParse(data);
   if (!parsed.success) throw new Error(`Review JSON is invalid: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
   const record = await recordFor(opts.dataDir, childId, opts.sheet ?? parsed.data.sheetCode);
-  await finish(opts, child, outDir, paper, record, { ...parsed.data, sheetCode: record.code });
+  await finish(opts, child, outDir, paper, printer, record, { ...parsed.data, sheetCode: record.code });
 }

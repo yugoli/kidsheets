@@ -69,11 +69,11 @@ export async function runGenerate(opts: GenerateOptions): Promise<void> {
         continue;
       }
       const ref = { id: child.id, name: child.name, age: child.age, reads: child.reads };
-      const sheetsDoc = htmlDocument(`${child.name} worksheets`, packet.sheets.map(({ sheet, date }) => renderSheet(ref, sheet, date)), config.output.paper);
+      const sheetsDoc = htmlDocument(`${child.name} worksheets`, packet.sheets.map(({ sheet, date }) => renderSheet(ref, sheet, date)), config.output.paper, config.output.printer);
       await renderer!.render(sheetsDoc, `${base}.pdf`, config.output.paper);
       log.info(`  → ${base}.pdf`);
       if (config.output.answerKeys) {
-        const keyDoc = htmlDocument(`${child.name} answer key`, renderAnswerKey(ref, packet.sheets), config.output.paper);
+        const keyDoc = htmlDocument(`${child.name} answer key`, renderAnswerKey(ref, packet.sheets), config.output.paper, config.output.printer);
         await renderer!.render(keyDoc, `${base}-answers.pdf`, config.output.paper);
         log.info(`  → ${base}-answers.pdf`);
       }

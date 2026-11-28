@@ -1,9 +1,10 @@
 import { html, raw, type RawHtml } from "../core/html.js";
 import type { ChildRef, Sheet } from "../core/schema.js";
 import { binderNumber, SECTIONS, sectionLabel } from "../curriculum/binder.js";
-import { CSS, FONT_LINK } from "./styles.js";
+import { BW_CSS, BW_FONT_LINK, CSS, FONT_LINK } from "./styles.js";
 
 export type Paper = "letter" | "a4";
+export type Printer = "bw" | "color";
 
 const SUBJECT_ICON: Readonly<Record<string, string>> = {
   math: "🔢",
@@ -24,7 +25,7 @@ export function sheetHeader(child: ChildRef, sheet: Sheet, date: string): RawHtm
   return html`<div class="hdr-row">${binderTab(sheet)}<div class="hdr">
       <div><div class="lbl">Name</div><div class="f">${child.name}</div></div>
       <div><div class="lbl">Date</div><div class="f">${date}</div></div>
-      <div><div class="lbl">Start → finish${sheet.targetMinutes ? html` (goal ${sheet.targetMinutes}m)` : ""}</div><div class="f">&nbsp;&nbsp;:&nbsp;&nbsp;&nbsp;&nbsp;→&nbsp;&nbsp;&nbsp;&nbsp;:</div></div>
+      <div><div class="lbl">Time${sheet.targetMinutes ? html` (goal ${sheet.targetMinutes}m)` : ""}</div><div class="f">&nbsp;&nbsp;:&nbsp;&nbsp;&nbsp;&nbsp;→&nbsp;&nbsp;&nbsp;&nbsp;:</div></div>
       <div><div class="lbl">Score</div><div class="f">${sheet.scoreTotal ? html`&nbsp;&nbsp;&nbsp;&nbsp;/ ${sheet.scoreTotal}` : html`⭐ ⭐ ⭐`}</div></div>
     </div></div>
     <div class="meta"><span>${SUBJECT_ICON[sheet.subject] ?? ""} ${sheet.subject.toUpperCase()}</span><span>sheet ${sheet.code} · kid:${child.id}</span></div>`;
@@ -49,7 +50,8 @@ export function renderAnswerKey(child: ChildRef, sheets: readonly { sheet: Sheet
   </section>`;
 }
 
-export function htmlDocument(title: string, pages: RawHtml | readonly RawHtml[], paper: Paper = "letter"): string {
+export function htmlDocument(title: string, pages: RawHtml | readonly RawHtml[], paper: Paper = "letter", printer: Printer = "bw"): string {
   const size = paper === "a4" ? "A4" : "Letter";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title.replace(/[<>&"]/g, "")}</title>${FONT_LINK}<style>@page { size: ${size}; margin: 0.45in 0.45in 0.45in 0.75in; }${CSS}</style></head><body>${String(html`${pages}`)}</body></html>`;
+  const bw = printer === "bw";
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title.replace(/[<>&"]/g, "")}</title>${FONT_LINK}${bw ? BW_FONT_LINK : ""}<style>@page { size: ${size}; margin: 0.45in 0.45in 0.45in 0.75in; }${CSS}${bw ? BW_CSS : ""}</style></head><body class="${printer}">${String(html`${pages}`)}</body></html>`;
 }
