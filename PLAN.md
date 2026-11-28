@@ -168,6 +168,10 @@ src/cli.ts                    init · generate · record · status · advance ·
   - Steady auto-adjustments, each one logged.
   - Weekly email every Sunday at 6pm: charts, Claude insights, adjustments, sheets not turned in, and a PDF copy.
 
+- **2026-11-27, grader fix**
+  - A grader killed mid-run no longer blocks later runs: a stale lock (dead process, or unreadable and over 2 hours old) is cleared automatically.
+  - Photo inbox auto-grading verified under launchd.
+
 ## Your next steps
 
 1. Add your Anthropic key to `.env` yourself (choose "your own machine" when you create it): `echo 'ANTHROPIC_API_KEY=sk-ant-...' >> .env`
