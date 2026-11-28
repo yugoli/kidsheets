@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 import { SubjectId, type Sheet } from "../core/schema.js";
@@ -146,6 +146,7 @@ export interface ProgressStore {
   saveSheet(record: SheetRecord): Promise<void>;
   findSheet(childId: string, code: string): Promise<SheetRecord | undefined>;
   listSheets(childId: string): Promise<SheetRecord[]>;
+  deleteSheet(childId: string, code: string): Promise<void>;
 }
 
 export function createProgressStore(dataDir: string = DEFAULT_DATA_DIR): ProgressStore {
@@ -166,6 +167,9 @@ export function createProgressStore(dataDir: string = DEFAULT_DATA_DIR): Progres
     async findSheet(childId, code) {
       const text = await readFile(join(dataDir, "sheets", childId, `${safeName(code)}.json`), "utf8").catch(() => undefined);
       return text ? SheetRecord.parse(JSON.parse(text)) : undefined;
+    },
+    async deleteSheet(childId, code) {
+      await rm(join(dataDir, "sheets", childId, `${safeName(code)}.json`), { force: true });
     },
     async listSheets(childId) {
       const dir = join(dataDir, "sheets", childId);

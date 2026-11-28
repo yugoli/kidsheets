@@ -149,6 +149,12 @@ src/cli.ts                    init · generate · record · status · advance ·
     - questions moved into the grown-up note
   - New `generate --redo`: regenerates a day's sheets with the same sheet numbers.
 
+- **2026-11-27, binder**
+  - Every sheet has a colored section tab with a binder number from the curriculum (`M09-001` = Math step 9, sheet 1; `T` = reasoning, `P` = coloring page).
+  - New `binder` command: cover, section dividers with the ladder and Started/Mastered columns, and progress logs.
+  - 0.75" left margin for hole punching.
+  - `--redo` now drops answer keys for sheets that no longer exist.
+
 ## Your next steps
 
 1. Add your Anthropic key to `.env` yourself (choose "your own machine" when you create it): `echo 'ANTHROPIC_API_KEY=sk-ant-...' >> .env`

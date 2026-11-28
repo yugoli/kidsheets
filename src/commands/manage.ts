@@ -7,6 +7,7 @@ import { log } from "../core/log.js";
 import { Style, SubjectId, SUBJECTS } from "../core/schema.js";
 import { getLevel, nextLevel } from "../curriculum/ladders.js";
 import { menuPages, menuText } from "../menu.js";
+import { binderPages } from "../binder.js";
 import { addScore, createProgressStore, subjectProgress, suggest } from "../progress/store.js";
 import { htmlDocument } from "../render/layout.js";
 import { createPdfRenderer } from "../render/pdf.js";
@@ -105,6 +106,28 @@ export async function runStatus(opts: { config: string; dataDir: string }, child
       );
     }
   }
+}
+
+/** Cover page, section dividers (curriculum steps) and progress logs for each child's binder. */
+export async function runBinder(opts: { config: string; dataDir: string }, childId?: string): Promise<string[]> {
+  const config = await loadFamilyConfig(opts.config);
+  const children = config.children.filter((c) => !childId || c.id === childId);
+  if (children.length === 0) throw new Error(`No child "${childId}"`);
+  const store = createProgressStore(opts.dataDir);
+  const renderer = await createPdfRenderer();
+  const written: string[] = [];
+  try {
+    for (const child of children) {
+      const pages = binderPages(child, await store.listSheets(child.id));
+      const path = join(config.output.dir, child.id, "binder-setup.pdf");
+      await renderer.render(htmlDocument(`${child.name} binder`, pages, config.output.paper), path, config.output.paper);
+      log.info(`${child.name}: cover + ${pages.length - 1} divider/log pages → ${path}`);
+      written.push(path);
+    }
+  } finally {
+    await renderer.close();
+  }
+  return written;
 }
 
 export async function readVersion(): Promise<string> {

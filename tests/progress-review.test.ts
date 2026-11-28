@@ -260,3 +260,14 @@ describe("layout for pre-readers", () => {
     expect(String(renderSheet({ id: "sam", name: "Sam", age: 6 }, sheet, "2026-11-27"))).not.toContain("Grown-up reads");
   });
 });
+
+describe("store.deleteSheet", () => {
+  it("removes a saved answer key and lists the rest", async () => {
+    const store = createProgressStore(await mkdtemp(join(tmpdir(), "ks-del-")));
+    await store.saveSheet({ ...record, childId: "sam", code: "M-ADD10 · 001" });
+    await store.saveSheet({ ...record, childId: "sam", code: "M-ADD10 · 002" });
+    await store.deleteSheet("sam", "M-ADD10 · 001");
+    expect((await store.listSheets("sam")).map((r) => r.code)).toEqual(["M-ADD10 · 002"]);
+    await expect(store.deleteSheet("sam", "missing")).resolves.toBeUndefined();
+  });
+});

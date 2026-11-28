@@ -5,7 +5,7 @@ import { loadFamilyConfig } from "../core/config.js";
 import { log } from "../core/log.js";
 import { SubjectId, type FamilyConfig } from "../core/schema.js";
 import { buildPacket, addDays } from "../packet.js";
-import { createProgressStore, rewindForRedo } from "../progress/store.js";
+import { createProgressStore, rewindForRedo, type SheetRecord } from "../progress/store.js";
 import { htmlDocument, renderAnswerKey, renderSheet } from "../render/layout.js";
 import { createPdfRenderer } from "../render/pdf.js";
 
@@ -52,9 +52,10 @@ export async function runGenerate(opts: GenerateOptions): Promise<void> {
 
   try {
     for (const child of pickChildren(config, opts.child)) {
+      let made: SheetRecord[] = [];
       if (opts.redo) {
         const end = addDays(start, opts.days - 1);
-        const made = (await store.listSheets(child.id)).filter((r) => r.date >= start && r.date <= end);
+        made = (await store.listSheets(child.id)).filter((r) => r.date >= start && r.date <= end);
         progress = rewindForRedo(progress, made);
         if (made.length) log.info(`${child.name}: redoing ${made.length} sheet(s) from ${start}${opts.days > 1 ? ` to ${end}` : ""}`);
       }
@@ -82,6 +83,9 @@ export async function runGenerate(opts: GenerateOptions): Promise<void> {
       }
       // Persist only after the PDF exists, so a failed render doesn't skip sheet numbers.
       await Promise.all(packet.records.map((r) => store.saveSheet(r)));
+      // Redo: answer keys for sheets that no longer exist (e.g. after a level change) are dropped.
+      const kept = new Set(packet.records.map((r) => r.code));
+      await Promise.all(made.filter((r) => !kept.has(r.code)).map((r) => store.deleteSheet(child.id, r.code)));
       progress = packet.progress;
       await store.save(progress);
     }

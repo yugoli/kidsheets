@@ -14,7 +14,27 @@ h2 { font-size: 16pt; margin: 4px 0; }
 h3.sub, .sec h3 { font-size: 13pt; margin: 10px 0 4px; color: var(--accent); }
 .hint { color: var(--soft); font-weight: normal; font-size: 10pt; }
 
-/* Kumon-style header */
+/* Binder tab + Kumon-style header */
+.hdr-row { display:flex; gap:8px; align-items:stretch; }
+.hdr-row .hdr { flex:1; }
+.btab { background: var(--tab); color:#fff; border-radius:8px; padding:4px 10px; min-width:1.25in; display:flex; flex-direction:column; justify-content:center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.btab-sec { font-size:9pt; font-weight:700; letter-spacing:0.02em; }
+.btab-no { font-size:19pt; font-weight:700; font-family: ui-monospace, Menlo, monospace; line-height:1.1; }
+.tab-chip { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:6px; background: var(--tab); color:#fff; font-weight:700; margin-right:8px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.tab-chip.big { width:56px; height:56px; font-size:30pt; border-radius:12px; }
+.binder-cover .cover-name { font-size: 34pt; margin-top: 0.6in; }
+.cover-sub, .cover-how { font-size: 13pt; color:#444; }
+.cover-sections { display:flex; flex-direction:column; gap:10px; margin: 0.4in 0; }
+.cover-tab { display:flex; align-items:center; font-size: 18pt; border-left: 10px solid var(--tab); padding: 6px 12px; background:#fafafa; border-radius: 6px; }
+.cover-level { margin-left:auto; font-size: 11pt; color:#555; font-family: ui-monospace, Menlo, monospace; }
+.divider-band { display:flex; align-items:center; background: color-mix(in srgb, var(--tab) 14%, white); border-left: 12px solid var(--tab); padding: 10px 14px; font-size: 26pt; font-weight: 700; border-radius: 8px; margin-bottom: 10px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.divider-band.small { font-size: 14pt; padding: 6px 10px; }
+.ladder td.step, .log-table td.step { font-family: ui-monospace, Menlo, monospace; font-weight:700; white-space:nowrap; }
+.ladder td.blank { width: 0.9in; border-bottom: 1px solid #999; }
+.log-table { width:100%; border-collapse: collapse; font-size: 10.5pt; }
+.log-table th, .log-table td { border: 1px solid #bbb; padding: 0 5px; height: 0.33in; text-align:left; }
+.log-table th { background:#f3f3f3; height: 0.28in; }
+.log-table td.wide { width: 2in; }
 .hdr { display:grid; grid-template-columns: 2.2fr 1.2fr 1.6fr 1fr; gap:6px; border:2px solid var(--ink); border-radius:8px; padding:6px 8px; font-size:10.5pt; }
 .hdr .f { border-bottom:1px solid var(--soft); min-height:20px; }
 .hdr .lbl { color:#555; font-size:9pt; }
@@ -98,7 +118,9 @@ h3.sub, .sec h3 { font-size: 13pt; margin: 10px 0 4px; color: var(--accent); }
 .sight-find .choice { font-size: 15pt; }
 .sentence-row { padding: 6px 0; border-bottom:1px dotted #ddd; }
 .sentence { font-size: 18pt; }
-.passage { border:1.4px solid #e0e0e0; border-radius:10px; padding: 6px 14px; font-size: 15pt; line-height: 1.55; }
+.passage { border:1.4px solid #e0e0e0; border-radius:10px; padding: 4px 14px; font-size: 14pt; line-height: 1.45; }
+.passage p { margin: 6px 0; }
+.passage h2 { margin: 4px 0 2px; }
 .questions .q, .q { margin: 8px 0; }
 
 /* Chinese 田字格 */

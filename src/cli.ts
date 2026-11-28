@@ -5,7 +5,7 @@ import { DEFAULT_CONFIG_PATH } from "./core/config.js";
 import { log } from "./core/log.js";
 import { DEFAULT_DATA_DIR } from "./progress/store.js";
 import { runGenerate } from "./commands/generate.js";
-import { runAdvance, runInit, runMenu, runRecord, runSet, runStatus, readVersion } from "./commands/manage.js";
+import { runAdvance, runBinder, runInit, runMenu, runRecord, runSet, runStatus, readVersion } from "./commands/manage.js";
 import { runFeedbackImport, runReview } from "./commands/review.js";
 
 loadEnv();
@@ -73,6 +73,13 @@ program
   .command("status [child]")
   .description("levels, recent scores, focus items and move-up suggestions")
   .action((child) => runStatus({ config: g().config, dataDir: g().data }, child));
+
+program
+  .command("binder [child]")
+  .description("print binder cover, section dividers (curriculum steps) and progress logs")
+  .action(async (child) => {
+    await runBinder({ config: g().config, dataDir: g().data }, child);
+  });
 
 program
   .command("advance <child> <subject>")

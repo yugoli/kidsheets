@@ -38,8 +38,19 @@ GEMINI_API_KEY=...      # Gemini coloring pages (image models need billing enabl
 | `record <child> "<CODE>" 18/20 [minutes]` | Log a score you graded by hand |
 | `status [child]` | Show levels, recent scores, focus items, and move-up hints |
 | `advance <child> <subject>` | Move up one level on the ladder |
+| `binder [child]` | Print a binder cover, a divider for each section (curriculum steps, with Started and Mastered columns) and progress logs |
 
 Run with `npm run dev -- <command>`, or `npm run build` and then `node dist/cli.js <command>`.
+
+## Binder
+
+Every sheet carries a colored tab with its **binder number**, built from where it sits in the curriculum:
+
+`M09-001` = **M**ath section · step **09** on the math ladder (add and subtract within 20) · sheet **001** at that step. A suffix marks companion sheets: `T` for the reasoning sheet, `P` for a coloring page.
+
+Sections: ① Math `M` · ② Reading `R` · ③ Chinese `C` · ④ Science `S` · ⑤ Philosophy `P` · ⑥ Coloring `K`. Numbers sort correctly as text, and since ladders only grow, a number never changes once printed. Pages have a wider left margin for hole punching. Run `binder` to print the cover, the section dividers and the progress logs. The logs list every sheet printed so far, with blank columns for date, score and time.
+
+Use `generate --redo` to rebuild a day's sheets with the same numbers, for example after changing a level.
 
 ## How difficulty works
 

@@ -1,5 +1,6 @@
 import { html, raw, type RawHtml } from "../core/html.js";
 import type { ChildRef, Sheet } from "../core/schema.js";
+import { binderNumber, SECTIONS, sectionLabel } from "../curriculum/binder.js";
 import { CSS, FONT_LINK } from "./styles.js";
 
 export type Paper = "letter" | "a4";
@@ -13,13 +14,19 @@ const SUBJECT_ICON: Readonly<Record<string, string>> = {
   coloring: "🎨",
 };
 
+/** Big colored binder tab: section + curriculum-based sheet number (e.g. M09-001). */
+export function binderTab(sheet: Sheet): RawHtml {
+  const section = SECTIONS[sheet.subject];
+  return html`<div class="btab" style="--tab:${section.color}"><div class="btab-sec">${sectionLabel(sheet.subject)}</div><div class="btab-no">${binderNumber(sheet.subject, sheet.code)}</div></div>`;
+}
+
 export function sheetHeader(child: ChildRef, sheet: Sheet, date: string): RawHtml {
-  return html`<div class="hdr">
+  return html`<div class="hdr-row">${binderTab(sheet)}<div class="hdr">
       <div><div class="lbl">Name</div><div class="f">${child.name}</div></div>
       <div><div class="lbl">Date</div><div class="f">${date}</div></div>
       <div><div class="lbl">Start → finish${sheet.targetMinutes ? html` (goal ${sheet.targetMinutes}m)` : ""}</div><div class="f">&nbsp;&nbsp;:&nbsp;&nbsp;&nbsp;&nbsp;→&nbsp;&nbsp;&nbsp;&nbsp;:</div></div>
       <div><div class="lbl">Score</div><div class="f">${sheet.scoreTotal ? html`&nbsp;&nbsp;&nbsp;&nbsp;/ ${sheet.scoreTotal}` : html`⭐ ⭐ ⭐`}</div></div>
-    </div>
+    </div></div>
     <div class="meta"><span>${SUBJECT_ICON[sheet.subject] ?? ""} ${sheet.subject.toUpperCase()}</span><span>sheet ${sheet.code} · kid:${child.id}</span></div>`;
 }
 
@@ -37,12 +44,12 @@ export function renderAnswerKey(child: ChildRef, sheets: readonly { sheet: Sheet
   return html`<section class="sheet">
     <h1>Answer key · ${child.name}</h1>
     <div class="key-sheet">${sheets.map(
-      ({ sheet, date }) => html`<div class="key-block"><h3>${date} · ${sheet.code} · ${sheet.title}</h3><ul>${sheet.answers.map((a) => html`<li>${a}</li>`)}</ul></div>`,
+      ({ sheet, date }) => html`<div class="key-block"><h3>${binderNumber(sheet.subject, sheet.code)} · ${sheet.title} <span class="hint">${date}</span></h3><ul>${sheet.answers.map((a) => html`<li>${a}</li>`)}</ul></div>`,
     )}</div>
   </section>`;
 }
 
 export function htmlDocument(title: string, pages: RawHtml | readonly RawHtml[], paper: Paper = "letter"): string {
   const size = paper === "a4" ? "A4" : "Letter";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title.replace(/[<>&"]/g, "")}</title>${FONT_LINK}<style>@page { size: ${size}; margin: 0.45in; }${CSS}</style></head><body>${String(html`${pages}`)}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title.replace(/[<>&"]/g, "")}</title>${FONT_LINK}<style>@page { size: ${size}; margin: 0.45in 0.45in 0.45in 0.75in; }${CSS}</style></head><body>${String(html`${pages}`)}</body></html>`;
 }
