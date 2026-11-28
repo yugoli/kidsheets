@@ -41,6 +41,7 @@ GEMINI_API_KEY=...      # Gemini coloring pages (image models need billing enabl
 | `grade [--inbox DIR]` | Grade every new photo in the inbox: read the sheet code, grade it, give feedback, auto-adjust |
 | `report [--end DATE] [--send] [--to a,b]` | Weekly report with charts, insights and adjustments, as a PDF; `--send` emails it |
 | `schedule install` / `schedule uninstall` | macOS background jobs: grade when photos arrive, and email the report every Sunday at 6pm |
+| `grade-fix <child> <M06-003> [--right 2,3] [--wrong 5] [--score 18/20] [--drop-focus "7+5"] [--note ...]` | Correct Claude's grade. With no options it lists the graded items with numbers |
 | `usage [--days 30] [--json]` | Claude API cost, the models that actually answered, speed and reliability, from the call log |
 | `binder [child]` | Print a binder cover, a divider for each section (curriculum steps, with Started and Mastered columns) and progress logs |
 
@@ -115,6 +116,19 @@ Every Claude call (identify, grade, weekly insights, reading passages) is append
 - the photo, child and sheet it was for, plus the grader's confidence and whether the header was readable
 
 `grade` and `review` print a receipt per photo (`Claude: 2 calls · $0.04 · 9.8s · claude-opus-5-5`). `kidsheets usage` totals cost per photo, by model, purpose and day, with p50/p95 latency, output tokens/s, fallback and failure rates, and grader confidence. The weekly email has a short "Claude usage this week" card. Costs are estimates; your Anthropic Console bill is the source of truth. Photos graded by Claude Code in chat (`feedback-import`) run on your Claude Code plan and are not counted.
+
+### Fixing a wrong grade
+
+`kidsheets grade-fix sam M06-003` lists what Claude marked on that sheet (use the binder number on the tab). Then fix it, e.g. `--right 2,3` (items it marked wrong that are right), `--wrong 5`, or a whole `--score 9/10`. The score that drives difficulty changes is updated, the original grade is kept, and the fix is logged to `data/corrections.jsonl`. `usage` and the weekly email then show grader accuracy: the share of sheets accepted as graded, how far off the fixed ones were, and how that varies with Claude's own confidence.
+
+### Keeping API costs down
+
+- Photos are shrunk to 1600 px on the long edge before upload (about 2,500 image tokens instead of about 4,700 for a full-size phone photo), which is still sharp enough for handwriting.
+- The sheet code is read from a cropped header strip at low effort (about 560 image tokens). The full photo is only sent for that step if the strip can't be read.
+- When several photos are graded in one run, the grading instructions are cached, so later photos pay 5% of the normal price for them.
+- A photo that was already graded (same file, e.g. an iCloud duplicate) is skipped with no API call.
+- Claude-written reading passages and science/philosophy variants are saved per sheet in `.cache/text`, so `generate --redo` reuses them. Delete that folder to get fresh ones.
+- Coloring pages are generated once per theme and age band (2-3, 4-5, 6-8) and kept in `.cache/images`. They are reused across birthdays, image-model changes and both kids, and two sheets that want the same picture at the same moment share one request.
 
 **No Anthropic key?** Share the photos with Claude Code in chat and ask it to grade them into the `ReviewResult` format (`src/review/review.ts`). Then run `kidsheets feedback-import <child> review.json`.
 

@@ -191,3 +191,14 @@ describe("per-photo receipt and usage command", () => {
     await expect(runUsage({ dataDir: await mkdtemp(join(tmpdir(), "ks-u-")), days: 7, json: true })).resolves.toBeUndefined();
   });
 });
+
+describe("request cost controls", () => {
+  it("sends low effort and a cached system prompt only when asked", async () => {
+    const sent: Record<string, unknown>[] = [];
+    const client = { beta: { messages: { create: async (p: Record<string, unknown>) => (sent.push(p), { model: "claude-opus-5-5", stop_reason: "end_turn", content: [{ type: "text", text: "{}" }], usage: usage() }) } } } as unknown as MessagesClient;
+    await call(client, { effort: "low" });
+    await call(client, { cacheSystem: true });
+    expect(sent[0]).toMatchObject({ system: "s", output_config: { effort: "low" } });
+    expect(sent[1]).toMatchObject({ system: [{ type: "text", text: "s", cache_control: { type: "ephemeral" } }], output_config: { effort: "medium" } });
+  });
+});

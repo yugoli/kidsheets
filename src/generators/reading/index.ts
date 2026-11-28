@@ -102,7 +102,7 @@ const passage = async (ctx: GenContext): Promise<readonly Sheet[]> => {
   let p: Passage = pickPassage(ctx.difficulty, ctx.sheetIndex);
   if (ctx.ai.text) {
     try {
-      p = await generatePassage(ctx.ai.text, { age: ctx.child.age, difficulty: ctx.difficulty, rng: ctx.rng });
+      p = await generatePassage(ctx.ai.text, { age: ctx.child.age, difficulty: ctx.difficulty, rng: ctx.rng, cacheKey: `${ctx.child.id}/${sheetCode(ctx)}` });
     } catch (error) {
       ctx.warn(`AI passage failed, using built-in passage: ${(error as Error).message}`);
     }

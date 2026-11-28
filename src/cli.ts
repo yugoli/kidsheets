@@ -8,6 +8,7 @@ import { runGenerate } from "./commands/generate.js";
 import { runAdvance, runBinder, runInit, runMenu, runRecord, runSet, runStatus, readVersion } from "./commands/manage.js";
 import { runFeedbackImport, runReview } from "./commands/review.js";
 import { runGrade } from "./commands/grade.js";
+import { runGradeFix } from "./commands/grade-fix.js";
 import { runReport } from "./commands/report.js";
 import { runScheduleInstall, runScheduleUninstall } from "./commands/schedule.js";
 import { runUsage, usageLogPath } from "./commands/usage.js";
@@ -87,6 +88,16 @@ program
   .description("grade every new photo in the inbox, give feedback, and auto-adjust difficulty")
   .option("--inbox <dir>", "override the inbox folder from the config")
   .action((o) => runGrade({ config: g().config, dataDir: g().data, inbox: o.inbox }));
+
+program
+  .command("grade-fix <child> <sheet>")
+  .description("correct Claude's grade for a sheet (binder number like M06-003, or sheet code); no options lists its items")
+  .option("--score <n/total>", "the right score, e.g. 18/20")
+  .option("--right <items>", "item numbers Claude marked wrong that are right, e.g. 3,7")
+  .option("--wrong <items>", "item numbers Claude marked right that are wrong")
+  .option("--drop-focus <items>", 'remove from the practice list, e.g. "7+5,b"')
+  .option("--note <text>", "why (kept in the correction log)")
+  .action((child, sheet, o) => runGradeFix(child, sheet, { config: g().config, dataDir: g().data, score: o.score, right: o.right, wrong: o.wrong, dropFocus: o.dropFocus, note: o.note }));
 
 program
   .command("report")

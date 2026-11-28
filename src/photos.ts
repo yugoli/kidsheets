@@ -8,7 +8,13 @@ const run = promisify(execFile);
 const PHOTO_EXT = new Set([".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"]);
 /** Skip files changed in the last few seconds: iCloud / AirDrop may still be writing them. */
 const SETTLE_MS = 15_000;
-const MAX_EDGE_PX = 2200;
+/**
+ * Long edge sent to Claude. Opus 5.5 bills images up to 2576px (~4.7k tokens); 1600px (~2.5k) still
+ * reads a child's handwriting on a Letter page (~150 dpi) and roughly halves the image cost.
+ */
+export const MAX_EDGE_PX = 1600;
+/** Top share of the page holding the "sheet <CODE> · kid:<ID>" header. */
+const HEADER_SHARE = 0.22;
 
 export function expandHome(path: string): string {
   return path.startsWith("~/") ? join(homedir(), path.slice(2)) : path;
@@ -48,19 +54,48 @@ export async function waitForSettled(inbox: string, maxWaitMs = 120_000): Promis
   }
 }
 
+async function dimensions(path: string): Promise<{ width: number; height: number }> {
+  const { stdout } = await run("/usr/bin/sips", ["-g", "pixelWidth", "-g", "pixelHeight", path]);
+  const num = (key: string) => Number(new RegExp(`${key}: (\\d+)`).exec(stdout)?.[1] ?? NaN);
+  const d = { width: num("pixelWidth"), height: num("pixelHeight") };
+  if (!Number.isFinite(d.width) || !Number.isFinite(d.height)) throw new Error(`${basename(path)}: could not read image size`);
+  return d;
+}
+
+const outPath = (workDir: string, path: string, tag: string) => join(workDir, `${basename(path, extname(path))}-${tag}-${process.pid}.jpg`);
+
 /**
- * Normalize a phone photo for grading: HEIC → JPEG and downscale big images (macOS `sips`).
- * Returns the path of a JPEG/PNG under 5 MB.
+ * Normalize a phone photo for grading (macOS `sips`): HEIC → JPEG and shrink to MAX_EDGE_PX on the
+ * long edge, so every photo costs about the same and never more than it needs to.
+ * Elsewhere, JPEG/PNG under 5 MB pass through unchanged.
  */
 export async function preparePhoto(path: string, workDir = tmpdir()): Promise<string> {
   const ext = extname(path).toLowerCase();
-  const info = await stat(path);
   const needsConvert = ext === ".heic" || ext === ".heif";
-  if (!needsConvert && info.size <= 4.5 * 1024 * 1024) return path;
-  if (process.platform !== "darwin") throw new Error(`${basename(path)}: convert to JPEG under 5 MB first (automatic conversion needs macOS)`);
+  if (process.platform !== "darwin") {
+    if (needsConvert || (await stat(path)).size > 4.5 * 1024 * 1024) throw new Error(`${basename(path)}: convert to JPEG under 5 MB first (automatic conversion needs macOS)`);
+    return path;
+  }
+  const { width, height } = await dimensions(path);
+  if (!needsConvert && Math.max(width, height) <= MAX_EDGE_PX && (await stat(path)).size <= 4.5 * 1024 * 1024) return path;
   await mkdir(workDir, { recursive: true });
-  const out = join(workDir, `${basename(path, extname(path))}-${process.pid}.jpg`);
+  const out = outPath(workDir, path, "grade");
   await run("/usr/bin/sips", ["-s", "format", "jpeg", "-s", "formatOptions", "80", "-Z", String(MAX_EDGE_PX), path, "--out", out]);
+  return out;
+}
+
+/**
+ * Just the header strip of an upright portrait photo (~560 image tokens instead of ~2.5k), for reading
+ * the sheet code cheaply. Returns undefined for landscape/sideways shots or off macOS — use the full photo then.
+ */
+export async function headerStrip(preparedPath: string, workDir = tmpdir()): Promise<string | undefined> {
+  if (process.platform !== "darwin") return undefined;
+  const { width, height } = await dimensions(preparedPath);
+  if (width >= height) return undefined;
+  await mkdir(workDir, { recursive: true });
+  const out = outPath(workDir, preparedPath, "header");
+  // sips treats a 0 offset as "unset" and crops the centre; offset 1 anchors the strip to the top.
+  await run("/usr/bin/sips", ["-s", "format", "jpeg", "--cropToHeightWidth", String(Math.round(height * HEADER_SHARE)), String(width), "--cropOffset", "1", "0", preparedPath, "--out", out]);
   return out;
 }
 

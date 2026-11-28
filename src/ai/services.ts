@@ -4,9 +4,11 @@ import type { AiServices, ImageService } from "../generators/types.js";
 import { createClaudeClient, createClaudeTextService, type MessagesClient } from "./claude.js";
 import { createGeminiImageService } from "./gemini-images.js";
 import { chainImageServices, createLocalImageService } from "./local-images.js";
+import { cachedTextService } from "./text-cache.js";
 
 export const IMAGE_CACHE_DIR = ".cache/images";
 export const LOCAL_IMAGE_DIR = "assets/coloring";
+export const TEXT_CACHE_DIR = ".cache/text";
 
 /** Load .env (gitignored) into process.env if present. Never logs values. */
 export function loadEnv(path = ".env"): void {
@@ -34,7 +36,7 @@ export function buildAiServices(config: FamilyConfig, env: NodeJS.ProcessEnv = p
   }
   if (hasLocalImages(LOCAL_IMAGE_DIR)) imageServices.push(createLocalImageService(LOCAL_IMAGE_DIR));
   return {
-    text: client ? createClaudeTextService(client) : undefined,
+    text: client ? cachedTextService(createClaudeTextService(client), TEXT_CACHE_DIR) : undefined,
     images: imageServices.length > 0 ? chainImageServices(imageServices) : undefined,
   };
 }

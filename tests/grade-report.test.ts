@@ -97,13 +97,15 @@ describe("runGrade with a stubbed Claude", () => {
     const store = createProgressStore(dataDir);
     await store.saveSheet({ code: "M-ADD10 · 001", childId: "sam", subject: "math", level: "M-ADD10", difficulty: 5, date: "2026-11-27", title: "Adding", instructions: "", answers: ["(1) 3"] });
     const old = new Date(Date.now() - 60_000);
-    await writeFile(join(inbox, "good.jpg"), Buffer.from([0xff, 0xd8, 0xff]));
-    await writeFile(join(inbox, "blurry.jpg"), Buffer.from([0xff, 0xd8, 0xff]));
+    const jpeg = await readFile(join(import.meta.dirname, "fixtures", "blank-portrait.jpg"));
+    await writeFile(join(inbox, "good.jpg"), jpeg);
+    await writeFile(join(inbox, "blurry.jpg"), Buffer.concat([jpeg, Buffer.from("x")])); // different bytes
     for (const f of ["good.jpg", "blurry.jpg"]) await utimes(join(inbox, f), old, old);
 
     let call = 0;
     const replies = [
-      { sheetCode: null, childId: null }, // blurry.jpg (sorted first): unreadable
+      { sheetCode: null, childId: null }, // blurry.jpg (sorted first): header strip unreadable
+      { sheetCode: null, childId: null }, // blurry.jpg: full photo unreadable too
       { sheetCode: "M-ADD10 · 1", childId: "sam" }, // good.jpg identify
       { sheetCode: "x", correct: 9, total: 10, minutes: 6, items: [], strengths: ["fast"], struggles: [], focusAdd: ["8+5"], focusMastered: [], handwriting: "neat", stars: 3, kidFeedback: "Sam, super work today!", parentSummary: "Solid work on every fact.", difficultyChange: 0, advanceLevel: false, confidence: "high" },
     ];
@@ -117,6 +119,14 @@ describe("runGrade with a stubbed Claude", () => {
     const reviews = await store.listReviews("sam");
     expect(reviews[0]).toMatchObject({ correct: 9, total: 10, focusAdd: ["8+5"] });
     expect((await readdir(join(root, "out", "sam", "feedback")))).toHaveLength(1);
+
+    // The same photo again (e.g. an iCloud duplicate): skipped without calling Claude.
+    await writeFile(join(inbox, "good 2.jpg"), jpeg);
+    await utimes(join(inbox, "good 2.jpg"), old, old);
+    const noCalls = { beta: { messages: { create: async () => { throw new Error("should not call Claude"); } } } } as unknown as MessagesClient;
+    await runGrade({ config, dataDir, inbox, client: noCalls });
+    expect(await readdir(inbox)).toEqual([]);
+    expect((await readdir(join(dataDir, "photos", "duplicates"))).some((f) => f.endsWith(".jpg"))).toBe(true);
   }, 60_000);
 });
 
@@ -197,5 +207,52 @@ describe("report insights file", () => {
   it("basic insights work offline", async () => {
     const s = await readFile(new URL("../src/report/insights.ts", import.meta.url), "utf8");
     expect(s).toContain("basicInsights");
+  });
+});
+
+describe.runIf(process.platform === "darwin")("photo prep keeps image tokens down", () => {
+  const sipsSize = async (p: string) => {
+    const { execFile } = await import("node:child_process");
+    const out = await new Promise<string>((res, rej) => execFile("/usr/bin/sips", ["-g", "pixelWidth", "-g", "pixelHeight", p], (e, so) => (e ? rej(e) : res(so))));
+    return { w: Number(/pixelWidth: (\d+)/.exec(out)![1]), h: Number(/pixelHeight: (\d+)/.exec(out)![1]) };
+  };
+  const big = async (w: number, h: number) => {
+    const { execFile } = await import("node:child_process");
+    const dir = await mkdtemp(join(tmpdir(), "ks-photo-"));
+    const out = join(dir, "big.jpg");
+    await new Promise<void>((res, rej) => execFile("/usr/bin/sips", ["-z", String(h), String(w), join(import.meta.dirname, "fixtures", "blank-portrait.jpg"), "--out", out], (e) => (e ? rej(e) : res())));
+    return { dir, out };
+  };
+  /** Brightness (0-255) of the top-left pixel, via an uncompressed BMP (rows stored bottom-up). */
+  const topLeftBrightness = async (jpg: string, dir: string) => {
+    const { execFile } = await import("node:child_process");
+    const bmp = join(dir, "probe.bmp");
+    await new Promise<void>((res, rej) => execFile("/usr/bin/sips", ["-s", "format", "bmp", jpg, "--out", bmp], (e) => (e ? rej(e) : res())));
+    const b = await readFile(bmp);
+    const offset = b.readUInt32LE(10);
+    const width = b.readInt32LE(18);
+    const height = b.readInt32LE(22);
+    const bpp = b.readUInt16LE(28) / 8;
+    const rowSize = Math.ceil((width * bpp) / 4) * 4;
+    const topRow = height > 0 ? offset + (height - 1) * rowSize : offset;
+    return (b[topRow]! + b[topRow + 1]! + b[topRow + 2]!) / 3;
+  };
+  it("shrinks a 12MP phone photo to 1600px on the long edge, leaves small ones alone", async () => {
+    const { preparePhoto, MAX_EDGE_PX } = await import("../src/photos.js");
+    const { dir, out } = await big(3024, 4032);
+    const prepared = await preparePhoto(out, dir);
+    expect(await sipsSize(prepared)).toEqual({ w: 1200, h: MAX_EDGE_PX });
+    const small = join(import.meta.dirname, "fixtures", "blank-portrait.jpg");
+    expect(await preparePhoto(small, dir)).toBe(small);
+  });
+  it("crops the header strip of a portrait photo and skips sideways ones", async () => {
+    const { headerStrip } = await import("../src/photos.js");
+    const portrait = await big(1200, 1600);
+    const strip = (await headerStrip(portrait.out, portrait.dir))!;
+    expect(await sipsSize(strip)).toEqual({ w: 1200, h: 352 });
+    // The fixture has a black band across its top: the strip's top row must be dark.
+    expect(await topLeftBrightness(strip, portrait.dir)).toBeLessThan(80);
+    const landscape = await big(1600, 1200);
+    expect(await headerStrip(landscape.out, landscape.dir)).toBeUndefined();
   });
 });

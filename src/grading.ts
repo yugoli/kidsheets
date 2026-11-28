@@ -21,6 +21,8 @@ export async function recordReview(store: ProgressStore, record: SheetRecord, re
     parentSummary: review.parentSummary,
     kidFeedback: review.kidFeedback,
     focusAdd: review.focusAdd,
+    items: review.items,
+    confidence: review.confidence,
   });
 }
 

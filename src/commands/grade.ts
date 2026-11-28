@@ -10,12 +10,13 @@ import { autoAdjust, recordReview } from "../grading.js";
 import { archivePhoto, expandHome, listInbox, preparePhoto, waitForSettled } from "../photos.js";
 import { createProgressStore, type ProgressStore } from "../progress/store.js";
 import { feedbackCard } from "../review/apply.js";
-import { gradeSheet, identifySheet, loadPhoto } from "../review/review.js";
+import { gradeSheet, identifyPhoto, loadPhoto } from "../review/review.js";
 import { htmlDocument } from "../render/layout.js";
 import { createPdfRenderer, type PdfRenderer } from "../render/pdf.js";
 import type { MessagesClient } from "../ai/claude.js";
 import { today } from "./generate.js";
-import { collectUsage } from "../usage/log.js";
+import { collectUsage, withUsage } from "../usage/log.js";
+import { createPhotoIndex, photoHash } from "../photo-index.js";
 import { callsLine } from "../usage/summary.js";
 
 export interface GradeOptions {
@@ -89,19 +90,24 @@ export async function withLock<T>(dataDir: string, fn: () => Promise<T>): Promis
 interface Graded {
   readonly child: Child;
   readonly subject: SubjectId;
+  readonly code: string;
 }
 
-async function gradeOne(path: string, deps: { client: MessagesClient; config: FamilyConfig; store: ProgressStore; renderer: PdfRenderer; dataDir: string; date: string }): Promise<Graded> {
+async function gradeOne(path: string, deps: { client: MessagesClient; config: FamilyConfig; store: ProgressStore; renderer: PdfRenderer; dataDir: string; date: string; batch: boolean }): Promise<Graded> {
   const { client, config, store, date } = deps;
-  const photo = await loadPhoto(await preparePhoto(path, join(deps.dataDir, ".tmp")));
-  const id = await identifySheet(client, [photo]);
+  const workDir = join(deps.dataDir, ".tmp");
+  const prepared = await preparePhoto(path, workDir);
+  const id = await identifyPhoto(client, prepared, workDir);
+  const photo = await loadPhoto(prepared);
   if (!id.sheetCode) throw new Error("could not read the sheet code in the header");
   const child = config.children.find((c) => c.id === id.childId) ?? (config.children.length === 1 ? config.children[0] : undefined);
   if (!child) throw new Error(`could not tell whose sheet this is (header says kid:${id.childId ?? "?"})`);
   const record = await store.findSheet(child.id, id.sheetCode);
   if (!record) throw new Error(`no saved answer key for ${child.id} ${id.sheetCode}`);
 
-  const review = await gradeSheet(client, { photos: [photo], record, childName: child.name, age: child.age });
+  const review = await withUsage({ tags: { childId: child.id, sheetCode: record.code } }, () =>
+    gradeSheet(client, { photos: [photo], record, childName: child.name, age: child.age, cacheSystem: deps.batch }),
+  );
   await recordReview(store, record, review, date);
   const no = binderNumber(record.subject, record.code);
   await archivePhoto(path, join(deps.dataDir, "photos", "graded", child.id), `${date}_${no}`);
@@ -109,7 +115,7 @@ async function gradeOne(path: string, deps: { client: MessagesClient; config: Fa
   const card = htmlDocument("Feedback", html`<section class="sheet">${feedbackCard(child, record, review)}</section>`, config.output.paper, config.output.printer);
   await deps.renderer.render(card, join(config.output.dir, child.id, "feedback", `${date}_${no}.pdf`), config.output.paper);
   log.info(`✔ ${child.name} ${no} ${record.title}: ${review.correct}/${review.total} ${"⭐".repeat(review.stars)}${review.focusAdd.length ? `  (practice next: ${review.focusAdd.join(", ")})` : ""}`);
-  return { child, subject: record.subject };
+  return { child, subject: record.subject, code: record.code };
 }
 
 /** Grade every settled photo in the inbox, then make steady difficulty/level adjustments. */
@@ -129,10 +135,20 @@ export async function runGrade(opts: GradeOptions): Promise<void> {
     const renderer = await createPdfRenderer();
     const date = today();
     const graded: Graded[] = [];
+    const index = createPhotoIndex(opts.dataDir);
     try {
       for (const path of photos) {
         try {
-          graded.push(await collectUsage({ job: "grade", photo: basename(path) }, () => gradeOne(path, { client, config, store, renderer, dataDir: opts.dataDir, date }), (calls) => calls.length && log.info(`  ${callsLine(calls)}`)));
+          const hash = await photoHash(path);
+          const seen = await index.find(hash);
+          if (seen) {
+            log.info(`↺ ${basename(path)} is the same photo graded on ${seen.date} (${seen.code}) — skipped, no API call`);
+            await archivePhoto(path, join(opts.dataDir, "photos", "duplicates"), `${date}_duplicate`, `same as ${seen.childId} ${seen.code} graded ${seen.date}`);
+            continue;
+          }
+          const result = await collectUsage({ job: "grade", photo: basename(path) }, () => gradeOne(path, { client, config, store, renderer, dataDir: opts.dataDir, date, batch: photos.length > 1 }), (calls) => calls.length && log.info(`  ${callsLine(calls)}`));
+          await index.add(hash, { date, childId: result.child.id, code: result.code });
+          graded.push(result);
         } catch (error) {
           const reason = (error as Error).message;
           log.warn(`${path}: ${reason} — moved to data/photos/unmatched`);
@@ -141,6 +157,8 @@ export async function runGrade(opts: GradeOptions): Promise<void> {
       }
     } finally {
       await renderer.close();
+      // Resized photos and header crops made for this run.
+      await rm(join(opts.dataDir, ".tmp"), { recursive: true, force: true });
     }
     for (const child of config.children) {
       const subjects = graded.filter((g) => g.child.id === child.id).map((g) => g.subject);

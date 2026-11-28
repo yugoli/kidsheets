@@ -13,6 +13,7 @@ async function chooseTopic(ctx: GenContext): Promise<ScienceTopic> {
   if (ctx.sheetIndex < bank.length || !ctx.ai.text) return fromBank;
   try {
     return await ctx.ai.text.generateJson({
+      cacheKey: `${ctx.child.id}/${sheetCode(ctx)}`,
       system:
         "You design playful, accurate, hands-on science worksheets for children aged 4-7. Use safe household materials only; any heat, sharp tools or small parts need 'with a grown-up'. Use emoji for pictures.",
       prompt: `Create a NEW worksheet variant on the topic "${ctx.level.title}" for a ${ctx.child.age}-year-old, different from: "${fromBank.title}". The sort activity has exactly 2 categories and 6-8 items, each with an emoji, a label and category 0 or 1. 2-3 short questions with answers, one prediction question.`,

@@ -20,7 +20,8 @@ function toContent(parts: readonly UserPart[]) {
   );
 }
 
-const EFFORT = "medium";
+const DEFAULT_EFFORT: Effort = "medium";
+export type Effort = "low" | "medium" | "high";
 
 type Usage = Anthropic.Beta.Messages.BetaUsage;
 type Iteration = { type: string; model?: string | null; input_tokens: number; output_tokens: number; cache_read_input_tokens: number; cache_creation_input_tokens: number; cache_creation: Anthropic.Beta.Messages.BetaCacheCreation | null };
@@ -75,6 +76,13 @@ export interface ClaudeJsonRequest<T> {
   readonly schema: Record<string, unknown>;
   readonly parse: (v: unknown) => T;
   readonly maxTokens?: number;
+  /** Thinking depth; "low" for simple reads like a printed header. Default medium. */
+  readonly effort?: Effort;
+  /**
+   * Cache the system prompt (5-minute TTL). Worth it only when several calls with the same system prompt
+   * run back to back (a batch of photos): later calls read it at 0.05x instead of paying full input.
+   */
+  readonly cacheSystem?: boolean;
   /** Extra facts about the result worth tracking (e.g. grader confidence). */
   readonly describe?: (result: T) => UsageEntry["meta"];
 }
@@ -91,7 +99,7 @@ export async function claudeJson<T>(client: MessagesClient, req: ClaudeJsonReque
     recordUsage({
       purpose: req.purpose ?? "text",
       requestedModel: CLAUDE_MODEL,
-      effort: EFFORT,
+      effort: req.effort ?? DEFAULT_EFFORT,
       images: req.parts.filter((p) => p.type === "image").length,
       latencyMs: Math.round(performance.now() - started),
       outcome,
@@ -110,8 +118,8 @@ export async function claudeJson<T>(client: MessagesClient, req: ClaudeJsonReque
       max_tokens: req.maxTokens ?? 16000,
       betas: [FALLBACK_BETA],
       fallbacks: "default",
-      system: req.system,
-      output_config: { effort: EFFORT, format: { type: "json_schema", schema: req.schema } },
+      system: req.cacheSystem ? [{ type: "text", text: req.system, cache_control: { type: "ephemeral" } }] : req.system,
+      output_config: { effort: req.effort ?? DEFAULT_EFFORT, format: { type: "json_schema", schema: req.schema } },
       messages: [{ role: "user", content: toContent(req.parts) }],
     });
   } catch (error) {

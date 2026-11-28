@@ -1,3 +1,4 @@
+import type { Correction } from "../review/fix.js";
 import type { UsageEntry } from "./log.js";
 import { PRICES_AS_OF } from "./pricing.js";
 
@@ -29,6 +30,41 @@ export interface UsageSummary {
   readonly byDay: readonly UsageGroup[];
   readonly photos: { readonly photos: number; readonly graded: number; readonly unreadable: number; readonly avgCostUsd: number | null; readonly avgCalls: number | null; readonly avgSeconds: number | null };
   readonly confidence: { readonly high: number; readonly medium: number; readonly low: number };
+  /** Grader accuracy from grown-up corrections (`grade-fix`). */
+  readonly accuracy: Accuracy;
+}
+
+type Level = "high" | "medium" | "low";
+export interface Accuracy {
+  readonly graded: number;
+  readonly corrected: number;
+  /** Share of graded sheets nobody had to fix. */
+  readonly acceptedPct: number | null;
+  /** Average |final − Claude's| score, in items, over corrected sheets. */
+  readonly avgItemsOff: number | null;
+  readonly byConfidence: Readonly<Record<Level, { graded: number; corrected: number }>>;
+}
+
+function accuracy(grades: readonly UsageEntry[], corrections: readonly Correction[]): Accuracy {
+  const bySheet = new Map<string, Correction[]>();
+  for (const c of [...corrections].sort((a, b) => a.ts.localeCompare(b.ts))) bySheet.set(c.code, [...(bySheet.get(c.code) ?? []), c]);
+  const fixesFor = (e: UsageEntry) => (e.tags.sheetCode ? (bySheet.get(e.tags.sheetCode) ?? []).filter((c) => !e.tags.childId || c.childId === e.tags.childId) : []);
+  const corrected = grades.filter((e) => fixesFor(e).length > 0);
+  const off = corrected.map((e) => {
+    const fixes = fixesFor(e);
+    return Math.abs(fixes.at(-1)!.after.correct - fixes[0]!.before.correct);
+  });
+  const level = (l: Level) => {
+    const g = grades.filter((e) => e.meta.confidence === l);
+    return { graded: g.length, corrected: g.filter((e) => fixesFor(e).length > 0).length };
+  };
+  return {
+    graded: grades.length,
+    corrected: corrected.length,
+    acceptedPct: grades.length ? Math.round(((grades.length - corrected.length) / grades.length) * 100) : null,
+    avgItemsOff: off.length ? off.reduce((a, b) => a + b, 0) / off.length : null,
+    byConfidence: { high: level("high"), medium: level("medium"), low: level("low") },
+  };
 }
 
 function percentile(sorted: readonly number[], p: number): number | null {
@@ -76,7 +112,7 @@ function photoStats(entries: readonly UsageEntry[]): UsageSummary["photos"] {
 }
 
 /** Summarize calls whose local date falls in [start, end] (YYYY-MM-DD, inclusive). */
-export function summarizeUsage(all: readonly UsageEntry[], window: { start: string; end: string }): UsageSummary {
+export function summarizeUsage(all: readonly UsageEntry[], window: { start: string; end: string }, corrections: readonly Correction[] = []): UsageSummary {
   const entries = all.filter((e) => e.day >= window.start && e.day <= window.end);
   const grades = entries.filter((e) => e.purpose === "grade" && e.outcome === "ok");
   const conf = (level: string) => grades.filter((e) => e.meta.confidence === level).length;
@@ -89,6 +125,7 @@ export function summarizeUsage(all: readonly UsageEntry[], window: { start: stri
     byDay: groupBy(entries, (e) => e.day).sort((a, b) => a.key.localeCompare(b.key)),
     photos: photoStats(entries),
     confidence: { high: conf("high"), medium: conf("medium"), low: conf("low") },
+    accuracy: accuracy(grades, corrections),
   };
 }
 
@@ -105,6 +142,15 @@ function table(title: string, rows: readonly UsageGroup[]): string[] {
   return [line(head), ...body.map(line)];
 }
 
+export function accuracyLine(a: Accuracy): string {
+  if (a.graded === 0) return "Grader accuracy: no graded sheets yet";
+  const byConf = (["high", "medium", "low"] as const)
+    .filter((l) => a.byConfidence[l].graded)
+    .map((l) => `${l} ${a.byConfidence[l].corrected}/${a.byConfidence[l].graded} fixed`)
+    .join(" · ");
+  return `Grader accuracy: ${a.acceptedPct}% accepted as graded (${a.corrected} of ${a.graded} fixed with grade-fix${a.avgItemsOff === null ? "" : `, off by ${a.avgItemsOff.toFixed(1)} items on average`})${byConf ? ` — ${byConf}` : ""}`;
+}
+
 export function formatUsage(s: UsageSummary): string {
   const t = s.total;
   if (t.calls === 0) return `No Claude calls logged ${s.start} → ${s.end}.`;
@@ -117,6 +163,7 @@ export function formatUsage(s: UsageSummary): string {
       ? [`Photos: ${p.photos} · graded ${p.graded} · unreadable header ${p.unreadable} · ${usd(p.avgCostUsd)}/photo · ${p.avgCalls?.toFixed(1)} calls/photo · ${p.avgSeconds?.toFixed(1)}s/photo`]
       : []),
     `Grader confidence: high ${s.confidence.high} · medium ${s.confidence.medium} · low ${s.confidence.low}`,
+    accuracyLine(s.accuracy),
     `Reliability: ${t.errors} failed (${pct(t.errors, t.calls)}) · ${t.refusals} refused · ${t.fallbacks} served by a fallback model (${pct(t.fallbacks, t.calls)})`,
     "",
     ...table("model", s.byModel),

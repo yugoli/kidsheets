@@ -19,6 +19,8 @@ export const ScoreEntry = z.object({
   note: z.string().optional(),
   /** Reviewer's "make it harder (+1) / easier (-1)" signal for this sheet. */
   signal: z.union([z.literal(-1), z.literal(0), z.literal(1)]).optional(),
+  /** A grown-up fixed Claude's grade (`grade-fix`). */
+  corrected: z.boolean().optional(),
 });
 export type ScoreEntry = z.infer<typeof ScoreEntry>;
 
@@ -73,6 +75,11 @@ export const SavedReview = z.object({
   parentSummary: z.string(),
   kidFeedback: z.string(),
   focusAdd: z.array(z.string()),
+  /** Item-by-item marks (saved since v0.2; older reviews have none). */
+  items: z.array(z.object({ item: z.string(), childAnswer: z.string(), correct: z.boolean(), note: z.string() })).optional(),
+  confidence: z.enum(["high", "medium", "low"]).optional(),
+  /** Set by `grade-fix`: Claude's original score, kept across repeated fixes. */
+  correction: z.object({ before: z.object({ correct: z.number().int(), total: z.number().int() }), at: z.string() }).optional(),
 });
 export type SavedReview = z.infer<typeof SavedReview>;
 

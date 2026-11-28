@@ -2,7 +2,7 @@ import { html, raw, type RawHtml } from "../core/html.js";
 import { SECTIONS } from "../curriculum/binder.js";
 import type { ChildWeek, WeekReport } from "./data.js";
 import type { Insights } from "./insights.js";
-import { usd, type UsageSummary } from "../usage/summary.js";
+import { accuracyLine, usd, type UsageSummary } from "../usage/summary.js";
 
 /** Email-safe HTML: tables + inline styles only. `img(id)` returns a src (cid: for email, data: for files). */
 const S = {
@@ -62,7 +62,7 @@ function usageCard(u: UsageSummary | undefined): RawHtml | string {
   return html`<div style="${S.card}"><h2 style="${S.h2}">Claude usage this week</h2>
     <div style="font-size:14px;margin:0 0 8px"><b>${usd(t.costUsd)}</b> for ${String(t.calls)} calls${p.photos ? html` · ${usd(p.avgCostUsd)} per photo (${String(p.graded)} graded, ${String(p.unreadable)} unreadable)` : ""}</div>
     <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse">${rows}</table>
-    <div style="${S.muted};margin-top:8px">Grader confidence: ${String(u.confidence.high)} high · ${String(u.confidence.medium)} medium · ${String(u.confidence.low)} low · ${String(t.errors + t.refusals)} failed · ${String(t.fallbacks)} via fallback model. Estimated from list prices (${u.pricesAsOf}).</div>
+    <div style="${S.muted};margin-top:8px">Grader confidence: ${String(u.confidence.high)} high · ${String(u.confidence.medium)} medium · ${String(u.confidence.low)} low · ${String(t.errors + t.refusals)} failed · ${String(t.fallbacks)} via fallback model. Estimated from list prices (${u.pricesAsOf}).<br>${accuracyLine(u.accuracy)}.</div>
   </div>`;
 }
 

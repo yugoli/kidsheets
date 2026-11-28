@@ -4,6 +4,7 @@ import { z } from "zod";
 import { claudeJson, type MessagesClient, type UserPart } from "../ai/claude.js";
 import { REASONING_KINDS } from "../generators/math/reasoning.js";
 import type { SheetRecord } from "../progress/store.js";
+import { headerStrip } from "../photos.js";
 
 /** What a review of one completed sheet produces. Same shape from the CLI or from a chat import. */
 export const ReviewResult = z.object({
@@ -110,6 +111,7 @@ export function normalizeCode(code: string): string {
 export async function identifySheet(client: MessagesClient, photos: readonly UserPart[]): Promise<{ sheetCode: string | null; childId: string | null }> {
   const r = await claudeJson(client, {
     purpose: "identify",
+    effort: "low",
     system: "You read printed worksheet headers. Reply with exactly what is printed, nothing inferred.",
     parts: [...photos, { type: "text", text: 'Top right of the header says "sheet <CODE> · kid:<ID>". Return the CODE (like "M-ADD10 · 012" or "M-ADD10-THINK · 004") and the ID. Use null if unreadable.' }],
     schema: IDENTIFY_SCHEMA,
@@ -120,7 +122,20 @@ export async function identifySheet(client: MessagesClient, photos: readonly Use
   return { sheetCode: r.sheetCode ? normalizeCode(r.sheetCode) : null, childId: r.childId };
 }
 
-export async function gradeSheet(client: MessagesClient, opts: { photos: readonly UserPart[]; record: SheetRecord; childName: string; age: number }): Promise<ReviewResult> {
+/**
+ * Read the header cheaply: first from a cropped header strip (~560 image tokens, low effort), and only
+ * if that fails from the whole photo.
+ */
+export async function identifyPhoto(client: MessagesClient, preparedPath: string, workDir: string): Promise<{ sheetCode: string | null; childId: string | null }> {
+  const strip = await headerStrip(preparedPath, workDir).catch(() => undefined);
+  if (strip) {
+    const fromStrip = await identifySheet(client, [await loadPhoto(strip)]);
+    if (fromStrip.sheetCode) return fromStrip;
+  }
+  return identifySheet(client, [await loadPhoto(preparedPath)]);
+}
+
+export async function gradeSheet(client: MessagesClient, opts: { photos: readonly UserPart[]; record: SheetRecord; childName: string; age: number; cacheSystem?: boolean }): Promise<ReviewResult> {
   const { record } = opts;
   const key = [
     `Child: ${opts.childName}, age ${opts.age}`,
@@ -133,6 +148,7 @@ export async function gradeSheet(client: MessagesClient, opts: { photos: readonl
   ].join("\n");
   const result = await claudeJson(client, {
     purpose: "grade",
+    cacheSystem: opts.cacheSystem,
     system: REVIEW_SYSTEM,
     parts: [...opts.photos, { type: "text", text: `${key}\n\nGrade the photographed sheet against this key.` }],
     schema: REVIEW_JSON_SCHEMA,

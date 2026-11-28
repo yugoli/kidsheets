@@ -134,11 +134,12 @@ const PASSAGE_JSON_SCHEMA = {
 const WORDS_BY_TIER = { 1: "40-60", 2: "70-100", 3: "110-150" } as const;
 
 /** Ask Claude for a fresh passage; caller falls back to the bank on any failure. */
-export async function generatePassage(text: TextService, opts: { age: number; difficulty: number; rng: Rng }): Promise<Passage> {
+export async function generatePassage(text: TextService, opts: { age: number; difficulty: number; rng: Rng; cacheKey?: string }): Promise<Passage> {
   const tier = tierFor(opts.difficulty);
   const themes = ["animals", "a friendly neighborhood", "weather", "a small science discovery", "a family outing", "solving a problem", "a garden", "the ocean"];
   const theme = opts.rng.pick(themes);
   const result = await text.generateJson({
+    cacheKey: opts.cacheKey,
     system:
       "You write original, warm, age-appropriate reading passages for young children's printable worksheets. Use simple, decodable vocabulary for the level, concrete details, and gender-neutral or varied names. No scary, violent, or brand-name content.",
     prompt: `Write one reading passage for a ${opts.age}-year-old about ${theme}. Length: ${WORDS_BY_TIER[tier]} words. Then write ${tier === 3 ? 4 : 3} comprehension questions with short answers: start with literal recall${tier >= 2 ? ", include one 'why/how do you know' inference question" : ""}${tier === 3 ? ", and end with a prediction or opinion question (answer '(own answer)')" : ""}.`,

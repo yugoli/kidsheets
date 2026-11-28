@@ -177,6 +177,12 @@ src/cli.ts                    init · generate · record · status · advance ·
   - A cost receipt for each photo in `grade` / `review`; new `usage` command; "Claude usage this week" card in the weekly email.
   - Verified with a live call ($0.001).
 
+- **2026-11-27, grade-fix + cost pass**
+  - New `grade-fix`: correct Claude's grade by item or score. Corrections are logged and give a grader accuracy figure in `usage` and the weekly email.
+  - Photos are shrunk to 1600 px and the header is read from a cropped strip at low effort: about 9,500 → 3,060 image tokens per photo (measured with `count_tokens`). Reading the header went from about $0.02 to $0.0046 (measured live).
+  - Grading instructions are cached when several photos are graded in one run; duplicate photos are skipped with no API call.
+  - Claude text is cached per sheet (`--redo` no longer pays again). Coloring images are cached per theme and age band, reused across birthdays and model changes, and requests for the same picture are shared.
+
 ## Your next steps
 
 1. Add your Anthropic key to `.env` yourself (choose "your own machine" when you create it): `echo 'ANTHROPIC_API_KEY=sk-ant-...' >> .env`

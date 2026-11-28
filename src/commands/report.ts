@@ -13,6 +13,7 @@ import { basicInsights, writeInsights, type Insights } from "../report/insights.
 import { sendReport } from "../report/send.js";
 import { today } from "./generate.js";
 import { loadUsage } from "../usage/log.js";
+import { loadCorrections } from "../review/fix.js";
 import { summarizeUsage, type UsageSummary } from "../usage/summary.js";
 import { usageLogPath } from "./usage.js";
 
@@ -71,7 +72,7 @@ export async function runReport(opts: ReportOptions): Promise<void> {
   }
 
   // Loaded after insights so this week's insights call is included.
-  const usage: UsageSummary = summarizeUsage(await loadUsage(usageLogPath(opts.dataDir)), { start: week.start, end: week.end });
+  const usage: UsageSummary = summarizeUsage(await loadUsage(usageLogPath(opts.dataDir)), { start: week.start, end: week.end }, await loadCorrections(opts.dataDir));
   const pngs = await chartPngs(week);
   const dataUrl = (id: string) => `data:image/png;base64,${pngs.get(id)?.toString("base64") ?? ""}`;
   const fileHtml = reportHtml(week, insights, dataUrl, usage);

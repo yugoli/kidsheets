@@ -6,6 +6,8 @@ import type { Level } from "../curriculum/ladders.js";
 export interface TextService {
   /** Returns JSON matching `schema`, validated by the caller-supplied parser. */
   generateJson<T>(request: {
+    /** Stable id of the sheet this content is for; lets regenerating reuse it instead of re-billing. */
+    cacheKey?: string;
     system: string;
     prompt: string;
     schema: Record<string, unknown>;

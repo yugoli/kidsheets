@@ -12,6 +12,7 @@ async function chooseStory(ctx: GenContext): Promise<PhilosophyStory> {
   if (ctx.sheetIndex < bank.length || !ctx.ai.text) return fromBank;
   try {
     return await ctx.ai.text.generateJson({
+      cacheKey: `${ctx.child.id}/${sheetCode(ctx)}`,
       system:
         "You write Philosophy for Children (P4C) discussion sheets for ages 4-7: a gentle, original 4-6 sentence story that raises a genuine open question with no single right answer. Warm tone, varied names, nothing frightening.",
       prompt: `Theme: "${ctx.level.title}". Child age ${ctx.child.age}. Write a new story (not "${fromBank.title}"), one big question, 3 follow-up questions, 3 short statements for an agree/not sure/disagree poll, a drawing prompt, and 1-3 emoji for the picture.`,

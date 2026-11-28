@@ -10,7 +10,8 @@ import type { Child } from "../core/schema.js";
 import { createProgressStore, type SheetRecord } from "../progress/store.js";
 import { feedbackCard } from "../review/apply.js";
 import { autoAdjust, recordReview } from "../grading.js";
-import { gradeSheet, identifySheet, loadPhoto, normalizeCode, ReviewResult } from "../review/review.js";
+import { gradeSheet, identifyPhoto, loadPhoto, normalizeCode, ReviewResult } from "../review/review.js";
+import { preparePhoto } from "../photos.js";
 import { htmlDocument } from "../render/layout.js";
 import { createPdfRenderer } from "../render/pdf.js";
 import { html } from "../core/html.js";
@@ -71,17 +72,19 @@ export async function runReview(childId: string, photoPaths: readonly string[], 
     throw new Error("Photo review needs ANTHROPIC_API_KEY in .env. Alternative: share the photos with Claude Code in chat, then run `kidsheets feedback import`.");
   }
   const { child, outDir, paper, printer } = await findChild(opts.config, childId);
-  const photos = await Promise.all(photoPaths.map(loadPhoto));
+  const workDir = join(opts.dataDir, ".tmp");
+  const prepared = await Promise.all(photoPaths.map((p) => preparePhoto(p, workDir)));
+  const photos = await Promise.all(prepared.map(loadPhoto));
   const tags = { job: "review", photo: photoPaths.map((p) => basename(p)).join("+"), childId };
-  const review = await collectUsage(tags, () => identifyAndGrade(client, child, photos, opts), (calls) => calls.length && log.info(`  ${callsLine(calls)}`));
+  const review = await collectUsage(tags, () => identifyAndGrade(client, child, photos, prepared[0]!, workDir, opts), (calls) => calls.length && log.info(`  ${callsLine(calls)}`));
   await finish(opts, child, outDir, paper, printer, review.record, review.result);
 }
 
-async function identifyAndGrade(client: MessagesClient, child: { id: string; name: string; age: number }, photos: readonly UserPart[], opts: ReviewOptions) {
+async function identifyAndGrade(client: MessagesClient, child: { id: string; name: string; age: number }, photos: readonly UserPart[], firstPath: string, workDir: string, opts: ReviewOptions) {
   const childId = child.id;
   let code = opts.sheet;
   if (!code) {
-    const id = await identifySheet(client, photos);
+    const id = await identifyPhoto(client, firstPath, workDir);
     if (!id.sheetCode) throw new Error('Could not read the sheet code from the photo. Pass --sheet "M-ADD10 · 012".');
     if (id.childId && id.childId !== childId) log.warn(`Photo header says kid:${id.childId}, reviewing as ${childId}`);
     code = id.sheetCode;
