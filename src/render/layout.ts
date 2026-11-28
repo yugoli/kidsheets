@@ -1,0 +1,48 @@
+import { html, raw, type RawHtml } from "../core/html.js";
+import type { ChildRef, Sheet } from "../core/schema.js";
+import { CSS, FONT_LINK } from "./styles.js";
+
+export type Paper = "letter" | "a4";
+
+const SUBJECT_ICON: Readonly<Record<string, string>> = {
+  math: "🔢",
+  reading: "📖",
+  chinese: "🀄",
+  science: "🔬",
+  philosophy: "💭",
+  coloring: "🎨",
+};
+
+export function sheetHeader(child: ChildRef, sheet: Sheet, date: string): RawHtml {
+  return html`<div class="hdr">
+      <div><div class="lbl">Name</div><div class="f">${child.name}</div></div>
+      <div><div class="lbl">Date</div><div class="f">${date}</div></div>
+      <div><div class="lbl">Start → finish${sheet.targetMinutes ? html` (goal ${sheet.targetMinutes}m)` : ""}</div><div class="f">&nbsp;&nbsp;:&nbsp;&nbsp;&nbsp;&nbsp;→&nbsp;&nbsp;&nbsp;&nbsp;:</div></div>
+      <div><div class="lbl">Score</div><div class="f">${sheet.scoreTotal ? html`&nbsp;&nbsp;&nbsp;&nbsp;/ ${sheet.scoreTotal}` : html`⭐ ⭐ ⭐`}</div></div>
+    </div>
+    <div class="meta"><span>${SUBJECT_ICON[sheet.subject] ?? ""} ${sheet.subject.toUpperCase()}</span><span>sheet ${sheet.code} · kid:${child.id}</span></div>`;
+}
+
+export function renderSheet(child: ChildRef, sheet: Sheet, date: string): RawHtml {
+  return html`<section class="sheet">
+    ${sheetHeader(child, sheet, date)}
+    <h1>${sheet.title}</h1>
+    <div class="instructions">${sheet.instructions}</div>
+    ${raw(sheet.body)}
+    ${sheet.parentNote ? html`<div class="parent-note">For grown-ups: ${sheet.parentNote}</div>` : ""}
+  </section>`;
+}
+
+export function renderAnswerKey(child: ChildRef, sheets: readonly { sheet: Sheet; date: string }[]): RawHtml {
+  return html`<section class="sheet">
+    <h1>Answer key · ${child.name}</h1>
+    <div class="key-sheet">${sheets.map(
+      ({ sheet, date }) => html`<div class="key-block"><h3>${date} · ${sheet.code} · ${sheet.title}</h3><ul>${sheet.answers.map((a) => html`<li>${a}</li>`)}</ul></div>`,
+    )}</div>
+  </section>`;
+}
+
+export function htmlDocument(title: string, pages: RawHtml | readonly RawHtml[], paper: Paper = "letter"): string {
+  const size = paper === "a4" ? "A4" : "Letter";
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title.replace(/[<>&"]/g, "")}</title>${FONT_LINK}<style>@page { size: ${size}; margin: 0.45in; }${CSS}</style></head><body>${String(html`${pages}`)}</body></html>`;
+}

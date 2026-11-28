@@ -1,0 +1,49 @@
+import type { Rng } from "../core/rng.js";
+import type { ChildRef, Sheet, Style } from "../core/schema.js";
+import type { Level } from "../curriculum/ladders.js";
+
+/** Optional AI services. Every generator must work when these are undefined. */
+export interface TextService {
+  /** Returns JSON matching `schema`, validated by the caller-supplied parser. */
+  generateJson<T>(request: {
+    system: string;
+    prompt: string;
+    schema: Record<string, unknown>;
+    parse: (value: unknown) => T;
+  }): Promise<T>;
+}
+
+export interface ImageService {
+  /** Returns a data: URL (PNG) for a black-and-white line-art coloring page. */
+  coloringPage(subject: string, age: number): Promise<string>;
+}
+
+export interface AiServices {
+  readonly text?: TextService;
+  readonly images?: ImageService;
+}
+
+export interface GenContext {
+  readonly child: ChildRef;
+  readonly level: Level;
+  readonly difficulty: number;
+  readonly style: Style;
+  /** 0-based count of sheets already produced at this level (drives sequential content). */
+  readonly sheetIndex: number;
+  readonly rng: Rng;
+  readonly ai: AiServices;
+  /** Other subjects' settings, for cross-subject sheets (e.g. color-by-answer uses math). */
+  readonly siblings: Readonly<Record<string, { level: string; difficulty: number } | undefined>>;
+  readonly warn: (message: string) => void;
+  /**
+   * Items to re-practice, distilled from photo reviews. Subject-specific tokens:
+   * math "7+5" / "12-4" / "kind:balance", reading letters ("b") or words ("said"), chinese characters ("我").
+   */
+  readonly focus: readonly string[];
+}
+
+export type Generator = (ctx: GenContext) => Promise<readonly Sheet[]>;
+
+export function sheetCode(ctx: Pick<GenContext, "level" | "sheetIndex">, suffix = ""): string {
+  return `${ctx.level.id}${suffix} · ${String(ctx.sheetIndex + 1).padStart(3, "0")}`;
+}

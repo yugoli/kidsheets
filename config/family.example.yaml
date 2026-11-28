@@ -1,0 +1,39 @@
+# kidsheets family config. Copy to config/family.yaml (gitignored) or run: kidsheets init
+#
+# Each child opens any subjects they need. For each subject:
+#   level:       a step on that subject's ladder   (see: kidsheets menu)
+#   difficulty:  1-10, you tune it                  (range, problem count, tracing vs writing)
+#   style:       kumon | rsm | mixed                (math: drills, reasoning, or both)
+#   sheetsPerDay: 1-10                              (default 1)
+
+children:
+  - id: older            # lowercase id used on sheets and in commands
+    name: Big Sister     # printed on every sheet
+    age: 6
+    subjects:
+      math:       { level: M-ADD10,      difficulty: 5, style: mixed }   # reasoning focus
+      reading:    { level: R-PASSAGE,    difficulty: 4 }
+      chinese:    { level: C-NATURE,     difficulty: 4 }
+      science:    { level: S-SENSES,     difficulty: 5 }
+      philosophy: { level: P-FRIENDSHIP, difficulty: 5 }
+      coloring:   { level: K-MATH,       difficulty: 5 }
+
+  - id: younger
+    name: Little Sister
+    age: 4
+    subjects:
+      math:       { level: M-DIGITS,   difficulty: 3, style: kumon }    # digits
+      reading:    { level: R-UPPER,    difficulty: 3 }                  # alphabet
+      chinese:    { level: C-NUMBERS,  difficulty: 2 }
+      science:    { level: S-SENSES,   difficulty: 2 }
+      philosophy: { level: P-FEELINGS, difficulty: 2 }
+      coloring:   { level: K-DIGITS,   difficulty: 2 }
+
+output:
+  dir: output        # PDFs land in output/<child>/
+  paper: letter      # letter | a4
+  answerKeys: true   # separate answer-key PDF for grown-ups
+
+ai:
+  text: true         # Claude: fresh passages / science / philosophy (needs ANTHROPIC_API_KEY)
+  images: true       # Gemini coloring pages (needs GEMINI_API_KEY with billing enabled)

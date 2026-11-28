@@ -1,0 +1,101 @@
+# kidsheets
+
+Printable worksheet + coloring-sheet curriculum generator for young kids (about ages 3–8).
+Kumon-style drills and Russian-math-style reasoning, plus reading, Chinese (田字格), science, philosophy and coloring. It also has a **photo feedback loop**: snap the finished sheet, get kid-friendly feedback, and the next worksheets adapt.
+
+- **One config, many kids.** Each child opens the subjects they need, and each subject has a **level** on a ladder plus a **difficulty from 1 to 10** that you set.
+- **Works offline.** Math, reading, Chinese, science, philosophy and the coloring mosaics need no API keys.
+- **Optional AI.** Claude writes fresh reading passages, science variants and philosophy stories, and grades photos. Gemini draws coloring pages.
+- **Private by design.** Kids' names, progress, photos and keys live only in gitignored files.
+
+## Quick start
+
+```bash
+npm install
+npx playwright install chromium      # headless browser used to print PDFs
+npm run dev -- init                   # creates config/family.yaml (gitignored) — edit names/ages
+npm run dev -- menu                   # browse every subject's ladder
+npm run dev -- generate --days 5      # a week of sheets → output/<child>/*.pdf + answer keys
+```
+
+Optional keys go in `.env` (gitignored, see `.env.example`):
+
+```bash
+ANTHROPIC_API_KEY=...   # Claude: passages / science / philosophy + photo review
+GEMINI_API_KEY=...      # Gemini coloring pages (image models need billing enabled)
+```
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `init` | Create `config/family.yaml` from the example |
+| `menu [--subject math] [--pdf]` | Show every ladder, with each child's current spot marked. `--pdf` prints a curriculum map |
+| `set <child> <subject> --level ID --difficulty N [--style kumon\|rsm\|mixed] [--per-day N] [--off]` | Pick or change a subject. Your YAML comments are kept |
+| `generate [--child id] [--days 5] [--start YYYY-MM-DD] [--subjects math,chinese] [--html] [--dry-run]` | Build worksheet PDFs plus answer-key PDFs |
+| `review <child> <photo...> [--sheet CODE] [--apply]` | Claude grades photos of a finished sheet against its saved answer key |
+| `feedback-import <child> <review.json> [--apply]` | Import a review written elsewhere, for example by Claude Code in chat |
+| `record <child> "<CODE>" 18/20 [minutes]` | Log a score you graded by hand |
+| `status [child]` | Show levels, recent scores, focus items, and move-up hints |
+| `advance <child> <subject>` | Move up one level on the ladder |
+
+Run with `npm run dev -- <command>`, or `npm run build` and then `node dist/cli.js <command>`.
+
+## How difficulty works
+
+The **level** is *what* is being learned (e.g. `M-ADD10`, adding within 10). The **difficulty from 1 to 10** is *how hard* each sheet at that level is:
+
+- **Math:** number range, problem count, picture support (ten-frames at the low end), missing-number forms from difficulty 7.
+- **Reasoning (RSM):** which problem types appear. It starts with joining and separating, then adds balance scales and ordering logic at 4–5, two-step problems and counting legs at 6–7, and working backwards at 9.
+- **Reading and Chinese:** how many gray copies to trace versus blank cells to write in, how many letters or characters per sheet, and phrases from difficulty 6.
+- **Science and philosophy:** pictures only at the low end, written answers from 4–5, and predictions or "I think… because…" at the high end.
+
+**Style** (math): `kumon` gives timed drills only, `rsm` gives reasoning only, and `mixed` gives one drill sheet and one reasoning sheet each day.
+
+Moving up: `status` suggests **advance** after 3 sheets in a row at 90% or better, within the target time when you recorded one. It suggests **easier** after 2 sheets under 60%.
+
+## The photo feedback loop
+
+Every sheet prints `sheet <CODE> · kid:<id>` in its header, and its answer key is saved to `data/sheets/`.
+
+1. Photograph the finished sheet (JPG, PNG or WebP, under 5 MB).
+2. Run `kidsheets review sam photo1.jpg photo2.jpg`. Claude reads the code from the header, grades each item against the key, and returns:
+   - a score, plus notes on each wrong item
+   - a 2–3 sentence message for your child, as a printable **feedback card** (`output/<child>/feedback/`)
+   - a summary for you, describing the error patterns it saw
+   - a **focus list**: missed math facts (`7+5`), reasoning types (`kind:balance`), shaky letters (`b`), sight words, Chinese characters
+   - a suggested difficulty change, or a level change
+3. The next `generate` mixes focus items back in, Kumon-style. Mastered items drop out.
+4. Config changes happen only with `--apply`. Otherwise the review just prints the suggestion.
+
+**No Anthropic key?** Share the photos with Claude Code in chat and ask it to grade them into the `ReviewResult` format (`src/review/review.ts`). Then run `kidsheets feedback-import <child> review.json`.
+
+## Curriculum
+
+| Subject | Ladder |
+|---|---|
+| Math | digits → counting → number order → more/less → add within 5 and 10 → subtract within 10 → number bonds → add/subtract within 20 → two-digit → equal groups |
+| Reading | capital letters → lowercase → matching → first sounds → three-letter words → sight words (Dolch) → sentences → stories with comprehension questions |
+| Chinese | basic strokes → numbers → nature → body → family → animals → positions/colors → actions (田字格, stroke order, pinyin) |
+| Science | senses, living things, animals, plants, weather, body, water, forces, life cycles, space |
+| Philosophy | feelings, friendship, fairness, honesty, sameness, real vs. pretend, animal minds, rules |
+| Coloring | color by number, by letter, or by math answer (pixel mosaics), plus theme pages (Gemini, your `assets/coloring/` folder, or outline letters) |
+
+Ladders live in `src/curriculum/ladders.ts` and only ever grow: add new levels at the end, and existing progress keeps working.
+
+## Development
+
+```bash
+npm test              # vitest (unit + e2e with real Chromium)
+npm run test:coverage # 80% threshold
+npm run typecheck
+```
+
+Layout: `src/generators/<subject>/` hold pure problem builders and sheet renderers, `src/render/` turns HTML into PDF, `src/ai/` has optional providers, `src/review/` runs the photo loop, `src/progress/` is the JSON store, and `src/commands/` holds the CLI.
+
+## Credits & licenses
+
+- Chinese stroke data: [hanzi-writer-data](https://github.com/chanind/hanzi-writer-data) (Make Me a Hanzi; Arphic Public License).
+- Pinyin: [pinyin-pro](https://github.com/zh-lx/pinyin-pro) (MIT).
+- Pictures are system emoji, and the mosaics are original pixel art.
+- Code: MIT.

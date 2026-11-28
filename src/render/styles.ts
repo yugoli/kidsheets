@@ -1,0 +1,167 @@
+/** Print stylesheet. One .sheet = one printed page. */
+export const FONT_LINK =
+  '<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap" rel="stylesheet">';
+
+export const CSS = String.raw`
+:root { --ink:#1b1b1b; --soft:#9e9e9e; --trace:#c9c9c9; --line:#b0bec5; --accent:#3949ab; --paper:#fff; }
+* { box-sizing: border-box; }
+html, body { margin:0; background:var(--paper); color:var(--ink); }
+body { font-family: Andika, "Chalkboard SE", "Comic Sans MS", "Avenir Next", sans-serif; font-size: 13pt; }
+.sheet { page-break-after: always; break-after: page; padding: 0; position: relative; }
+.sheet:last-child { page-break-after: auto; break-after: auto; }
+h1 { font-size: 19pt; margin: 3px 0 1px; }
+h2 { font-size: 16pt; margin: 4px 0; }
+h3.sub, .sec h3 { font-size: 13pt; margin: 10px 0 4px; color: var(--accent); }
+.hint { color: var(--soft); font-weight: normal; font-size: 10pt; }
+
+/* Kumon-style header */
+.hdr { display:grid; grid-template-columns: 2.2fr 1.2fr 1.6fr 1fr; gap:6px; border:2px solid var(--ink); border-radius:8px; padding:6px 8px; font-size:10.5pt; }
+.hdr .f { border-bottom:1px solid var(--soft); min-height:20px; }
+.hdr .lbl { color:#555; font-size:9pt; }
+.meta { display:flex; justify-content:space-between; font-size:9pt; color:#555; margin-top:3px; font-family: ui-monospace, Menlo, monospace; }
+.instructions { background:#f3f5ff; border-left:4px solid var(--accent); padding:4px 8px; margin:4px 0 6px; font-size:11.5pt; }
+.parent-note { font-size:9pt; color:#555; border-top:1px dashed var(--soft); margin-top:8px; padding-top:3px; }
+
+/* Generic layout */
+.grid { display:grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 8px 14px; }
+.prob { padding:6px 4px; border-bottom:1px dotted #ddd; break-inside: avoid; }
+.prob.big, .prob.fact { font-size: 17pt; }
+.pnum { color: var(--soft); font-size: 9pt; margin-right: 2px; }
+.ans { display:inline-block; width: 0.55in; height: 0.4in; border:1.6px solid var(--ink); border-radius:6px; vertical-align: middle; }
+.ans-wide { width: 1.4in; }
+.big-emoji { font-size: 30pt; line-height: 1.1; }
+.choices { display:inline-flex; gap:12px; margin-left:10px; flex-wrap: wrap; }
+.choice { font-size:18pt; padding:0 6px; }
+.work { border:1.4px dashed var(--line); border-radius:8px; position:relative; margin:4px 0; }
+.draw { border:2px solid var(--line); border-radius:10px; position:relative; margin:8px 0; }
+.work-label { position:absolute; top:2px; left:8px; font-size:9pt; color:var(--soft); }
+.lines .line { height: 0.42in; border-bottom: 1.4px solid var(--line); }
+.frame { color:#555; margin:4px 0; }
+.reflect { margin-top: 10px; font-size: 11pt; }
+.tick { display:inline-block; width:16px; height:16px; border:1.6px solid var(--ink); border-radius:3px; margin-right:4px; vertical-align: middle; }
+
+/* Handwriting cells */
+.trace-row { display:flex; gap:4px; margin:6px 0; }
+.glyph { display:inline-flex; align-items:flex-end; justify-content:center; width:0.82in; height:0.95in; border-top:1.2px solid var(--line); border-bottom:1.6px solid #78909c; position:relative; font-size:54pt; line-height:1; }
+.glyph::after { content:""; position:absolute; left:0; right:0; top:50%; border-top:1.2px dashed var(--line); }
+.glyph-md { width:0.6in; height:0.7in; font-size:38pt; }
+.glyph-model span { color: var(--ink); }
+.glyph-trace span { color: transparent; -webkit-text-stroke: 1.6px var(--trace); }
+.word { display:inline-flex; align-items:flex-end; min-width: calc(var(--chars) * 0.42in + 0.3in); height:0.75in; border-bottom:1.6px solid #78909c; border-top:1.2px solid var(--line); position:relative; font-size:36pt; padding:0 6px; margin-right:10px; line-height:1; }
+.word::after { content:""; position:absolute; left:0; right:0; top:50%; border-top:1.2px dashed var(--line); }
+.word-trace span { color: transparent; -webkit-text-stroke: 1.4px var(--trace); }
+
+/* Math */
+.emoji-group { display:inline-flex; flex-direction:column; gap:1px; font-size:17pt; line-height:1.15; }
+.tenframes { display:inline-flex; gap:6px; vertical-align: middle; }
+.tenframe { display:inline-grid; grid-template-columns: repeat(5, 13px); grid-template-rows: repeat(2, 13px); border:1.4px solid var(--ink); }
+.tf-cell { border:0.6px solid #999; display:flex; align-items:center; justify-content:center; }
+.dot { width:9px; height:9px; border-radius:50%; background: var(--ink); }
+.count-prob { display:flex; justify-content:space-between; align-items:center; min-height:1.15in; }
+.fact-pic { font-size: 10pt; margin-top: 3px; }
+.seq-row { display:flex; gap:8px; margin:8px 0; }
+.seq-cell { display:inline-flex; align-items:center; justify-content:center; width:0.75in; height:0.55in; border:1.6px solid var(--ink); border-radius:8px; font-size:17pt; }
+.seq-blank { background: #fafafa; }
+.cmp-pic { display:flex; justify-content:space-around; }
+.cmp-side { border:1.2px solid var(--line); border-radius:10px; padding:6px 10px; }
+.cmp-circle { display:inline-block; width:0.45in; height:0.45in; border:1.6px solid var(--ink); border-radius:50%; vertical-align: middle; margin: 0 8px; }
+.bond { text-align:center; }
+.bond-node { display:inline-flex; align-items:center; justify-content:center; width:0.55in; height:0.55in; border:1.8px solid var(--ink); border-radius:50%; font-size:17pt; margin: 0 10px; }
+.bond-lines { width:1.4in; height:0.35in; display:block; margin:0 auto; stroke: var(--ink); stroke-width:2; }
+.bond-bottom { display:flex; justify-content:center; gap: 0.25in; }
+.col-math { font-size: 18pt; font-family: ui-monospace, Menlo, monospace; margin-left: 10px; border-collapse: collapse; }
+.col-math td { padding: 0 3px; text-align: right; }
+.col-ans td { border-top: 2px solid var(--ink); height: 0.45in; }
+.group-ring { display:inline-block; border:1.4px solid var(--line); border-radius:50%; padding:6px 8px; margin:2px; }
+.reason { border:1.4px solid #e0e0e0; border-radius:10px; padding:4px 10px; margin-bottom:6px; break-inside: avoid; }
+.reason-q { font-size: 13.5pt; }
+.reason-pic { display:flex; gap:20px; margin:4px 0; }
+.reason-row { display:flex; gap:10px; align-items:flex-end; }
+.reason-row .work { flex:1; margin:2px 0; }
+.spacer { flex:1; }
+.reason-ans { white-space: nowrap; margin-top:3px; }
+
+/* Reading */
+.letter-block { margin-bottom: 6px; }
+.letter-pic { display:flex; align-items:center; gap:10px; }
+.match { display:flex; flex-direction:column; gap: 0.1in; margin: 6px 0.3in; }
+.match-row { display:flex; justify-content:space-between; align-items:center; }
+.match-item { display:inline-flex; align-items:center; gap:10px; font-size: 30pt; min-width: 1in; }
+.match-row .match-item:last-child { justify-content: flex-end; }
+.match-dot { width:12px; height:12px; border-radius:50%; background: var(--ink); }
+.sound { display:flex; align-items:center; }
+.cvc { display:flex; align-items:center; gap:14px; }
+.letter-boxes { display:inline-flex; gap:6px; }
+.letter-box { display:inline-flex; align-items:center; justify-content:center; width:0.55in; height:0.62in; border:1.6px solid var(--ink); border-radius:6px; font-size: 26pt; }
+.sight-row { border-bottom: 1px dotted #ddd; padding: 6px 0 8px; }
+.sight-find { font-size: 12pt; margin-top: 4px; }
+.sight-find .choice { font-size: 15pt; }
+.sentence-row { padding: 6px 0; border-bottom:1px dotted #ddd; }
+.sentence { font-size: 18pt; }
+.passage { border:1.4px solid #e0e0e0; border-radius:10px; padding: 6px 14px; font-size: 15pt; line-height: 1.55; }
+.questions .q, .q { margin: 8px 0; }
+
+/* Chinese 田字格 */
+.tzg { width: 0.78in; height: 0.78in; display:inline-block; }
+.tzg-sm { width: 0.42in; height: 0.42in; }
+.tzg-border { fill:none; stroke:#c62828; stroke-width: 14; }
+.tzg-guide { stroke:#ef9a9a; stroke-width: 7; stroke-dasharray: 36 26; }
+.tzg-model path { fill: var(--ink); }
+.tzg-trace path { fill: #d5d5d5; }
+.so-done { fill: #bdbdbd; }
+.so-new { fill: #c62828; }
+.hz-block { margin-bottom: 8px; break-inside: avoid; }
+.hz-head { display:flex; gap: 10px; align-items:center; }
+.hz-info { min-width: 1.3in; font-size: 11pt; }
+.hz-pinyin { font-size: 17pt; font-weight: 700; }
+.hz-count { color: var(--soft); font-size: 9pt; }
+.stroke-strip { display:flex; flex-wrap: wrap; gap: 2px; }
+.hz-row { display:flex; gap: 2px; margin-top: 3px; }
+.hz-phrase-label { font-size: 11pt; color:#555; }
+.hz-big { font-size: 26pt; }
+.hz-match .match-item { font-size: 24pt; }
+.hz-match .big-emoji { font-size: 24pt; }
+
+/* Science & philosophy */
+.big-idea, .big-question { background:#fff8e1; border-radius:10px; padding:8px 12px; font-size: 13.5pt; }
+.big-question { background:#ede7f6; font-size: 16pt; font-weight:700; margin: 8px 0; }
+.sort-item { text-align:center; }
+.sort-boxes { display:flex; justify-content:center; gap:10px; font-size: 10pt; margin-top: 2px; }
+.sort-item .big-emoji { font-size: 24pt; }
+.sort-item { padding: 3px 2px; }
+.experiment { border:1.4px solid #c5e1a5; background:#f9fbe7; border-radius:10px; padding:6px 12px; margin:8px 0; font-size: 12pt; }
+.experiment ol { margin: 4px 0 0 0; padding-left: 20px; }
+.story { display:flex; gap: 12px; align-items:flex-start; border:1.4px solid #e0e0e0; border-radius:10px; padding:8px 12px; }
+.story-emoji { font-size: 30pt; }
+.story p { font-size: 14pt; line-height: 1.5; margin: 2px 0; }
+.poll { width:100%; border-collapse: collapse; font-size: 12pt; }
+.poll th { font-weight: normal; font-size: 11pt; }
+.poll td, .poll th { border-bottom:1px dotted #ccc; padding: 6px 4px; text-align:center; }
+.poll td:first-child { text-align:left; }
+
+/* Coloring */
+.mz-key { display:flex; flex-wrap: wrap; gap: 10px 18px; margin: 4px 0 10px; font-size: 13pt; }
+.swatch { display:inline-block; width: 18px; height: 18px; border-radius: 4px; border:1px solid #555; vertical-align: middle; margin-right: 4px; }
+.mosaic { display:grid; grid-template-columns: repeat(var(--cols), 1fr); width: 7.2in; margin: 0 auto; border: 2px solid var(--ink); }
+.mz-cell { aspect-ratio: 1; border: 1px solid #555; display:flex; align-items:center; justify-content:center; font-size: 13pt; }
+.mz-blank { border-color: #ddd; }
+.outline-page { text-align:center; }
+.outline-letter { font-size: 260pt; line-height: 1; color: transparent; -webkit-text-stroke: 5px var(--ink); font-weight: 700; }
+.outline-caption { font-size: 15pt; margin: 6px 0 10px; }
+.outline-hanzi .tzg { width: 2.4in; height: 2.4in; }
+.outline-hanzi .tzg-trace path { fill: none; stroke: var(--ink); stroke-width: 12; }
+.page-img img { display:block; max-width: 100%; max-height: 8.1in; margin: 0 auto; }
+
+/* Answer key / feedback / menu pages */
+.key-sheet { font-size: 11pt; columns: 2; column-gap: 0.4in; }
+.key-block { break-inside: avoid; margin-bottom: 10px; }
+.key-block h3 { margin: 0 0 2px; font-size: 11.5pt; color: var(--accent); }
+.key-block ul { margin: 0; padding-left: 16px; }
+.menu-subject { break-inside: avoid; margin-bottom: 10px; }
+.menu-table { width:100%; border-collapse: collapse; font-size: 10.5pt; }
+.menu-table td, .menu-table th { border-bottom: 1px solid #e0e0e0; padding: 3px 4px; text-align:left; vertical-align: top; }
+.menu-table .here { background: #fff59d; font-weight: 700; }
+.card { border: 3px solid var(--accent); border-radius: 16px; padding: 12px 16px; margin-bottom: 14px; break-inside: avoid; }
+.card .stars { font-size: 26pt; }
+.card .kid-msg { font-size: 17pt; line-height: 1.45; }
+`;

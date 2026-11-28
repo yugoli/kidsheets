@@ -1,0 +1,165 @@
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { z } from "zod";
+import { SubjectId, type Sheet } from "../core/schema.js";
+
+export const DEFAULT_DATA_DIR = "data";
+const MAX_FOCUS = 12;
+const MAX_SCORES = 200;
+
+export const ScoreEntry = z.object({
+  date: z.string(),
+  code: z.string(),
+  level: z.string(),
+  difficulty: z.number().int().min(1).max(10),
+  correct: z.number().int().min(0),
+  total: z.number().int().min(1),
+  minutes: z.number().positive().optional(),
+  source: z.enum(["manual", "review"]),
+  note: z.string().optional(),
+});
+export type ScoreEntry = z.infer<typeof ScoreEntry>;
+
+export const SubjectProgress = z.object({
+  /** Sheets generated per level id (drives sequential content + sheet numbers). */
+  counters: z.record(z.string(), z.number().int().min(0)).default({}),
+  focus: z.array(z.string()).default([]),
+  scores: z.array(ScoreEntry).default([]),
+});
+export type SubjectProgress = z.infer<typeof SubjectProgress>;
+
+export const ProgressData = z.object({
+  version: z.literal(1).default(1),
+  children: z.record(z.string(), z.partialRecord(SubjectId, SubjectProgress)).default({}),
+});
+export type ProgressData = z.infer<typeof ProgressData>;
+
+export const SheetRecord = z.object({
+  code: z.string(),
+  childId: z.string(),
+  subject: SubjectId,
+  level: z.string(),
+  difficulty: z.number().int(),
+  date: z.string(),
+  title: z.string(),
+  instructions: z.string(),
+  answers: z.array(z.string()),
+  targetMinutes: z.number().optional(),
+});
+export type SheetRecord = z.infer<typeof SheetRecord>;
+
+export const EMPTY_PROGRESS: ProgressData = { version: 1, children: {} };
+const EMPTY_SUBJECT: SubjectProgress = { counters: {}, focus: [], scores: [] };
+
+// ---------- pure, immutable helpers ----------
+
+export function subjectProgress(p: ProgressData, childId: string, subject: SubjectId): SubjectProgress {
+  return p.children[childId]?.[subject] ?? EMPTY_SUBJECT;
+}
+
+function withSubject(p: ProgressData, childId: string, subject: SubjectId, update: (s: SubjectProgress) => SubjectProgress): ProgressData {
+  const child = p.children[childId] ?? {};
+  return { ...p, children: { ...p.children, [childId]: { ...child, [subject]: update(subjectProgress(p, childId, subject)) } } };
+}
+
+export function counterFor(p: ProgressData, childId: string, subject: SubjectId, level: string): number {
+  return subjectProgress(p, childId, subject).counters[level] ?? 0;
+}
+
+export function bumpCounter(p: ProgressData, childId: string, subject: SubjectId, level: string): ProgressData {
+  return withSubject(p, childId, subject, (s) => ({ ...s, counters: { ...s.counters, [level]: (s.counters[level] ?? 0) + 1 } }));
+}
+
+export function addScore(p: ProgressData, childId: string, subject: SubjectId, entry: ScoreEntry): ProgressData {
+  const valid = ScoreEntry.parse(entry);
+  if (valid.correct > valid.total) throw new Error(`Score ${valid.correct}/${valid.total} is impossible`);
+  return withSubject(p, childId, subject, (s) => ({ ...s, scores: [...s.scores, valid].slice(-MAX_SCORES) }));
+}
+
+/** New focus items lead; mastered items drop out; capped so sheets stay mostly fresh. */
+export function updateFocus(p: ProgressData, childId: string, subject: SubjectId, add: readonly string[], remove: readonly string[] = []): ProgressData {
+  const drop = new Set(remove.map((r) => r.trim()));
+  return withSubject(p, childId, subject, (s) => ({
+    ...s,
+    focus: [...new Set([...add.map((a) => a.trim()), ...s.focus])].filter((f) => f && !drop.has(f)).slice(0, MAX_FOCUS),
+  }));
+}
+
+export type Suggestion = { kind: "advance" | "easier" | "harder" | "keep"; reason: string };
+
+/**
+ * Kumon-ish mastery rule: 3 recent sheets at this level >= 90% (and within target time
+ * when timed) → move up. Two recent sheets < 60% → make it easier.
+ */
+export function suggest(progress: SubjectProgress, level: string, targetMinutes?: number): Suggestion {
+  const recent = progress.scores.filter((s) => s.level === level).slice(-3);
+  const pct = (s: ScoreEntry) => s.correct / s.total;
+  if (recent.length >= 2 && recent.slice(-2).every((s) => pct(s) < 0.6)) {
+    return { kind: "easier", reason: "last two sheets under 60%" };
+  }
+  if (recent.length === 3 && recent.every((s) => pct(s) >= 0.9)) {
+    const timed = recent.filter((s) => s.minutes !== undefined);
+    const fast = targetMinutes === undefined || timed.every((s) => (s.minutes ?? 0) <= targetMinutes * 1.2);
+    return fast
+      ? { kind: "advance", reason: "3 sheets in a row at 90%+" + (timed.length ? " within target time" : "") }
+      : { kind: "harder", reason: "accurate but slower than target — keep level, build speed" };
+  }
+  return { kind: "keep", reason: recent.length < 3 ? `${recent.length}/3 scored sheets at this level` : "still building mastery" };
+}
+
+// ---------- file repository ----------
+
+function safeName(code: string): string {
+  return code.replace(/[^A-Za-z0-9-]+/g, "_");
+}
+
+async function writeJsonAtomic(path: string, data: unknown): Promise<void> {
+  await mkdir(dirname(path), { recursive: true });
+  const tmp = `${path}.${process.pid}.tmp`;
+  await writeFile(tmp, JSON.stringify(data, null, 2));
+  await rename(tmp, path);
+}
+
+export interface ProgressStore {
+  load(): Promise<ProgressData>;
+  save(p: ProgressData): Promise<void>;
+  saveSheet(record: SheetRecord): Promise<void>;
+  findSheet(childId: string, code: string): Promise<SheetRecord | undefined>;
+}
+
+export function createProgressStore(dataDir: string = DEFAULT_DATA_DIR): ProgressStore {
+  const progressPath = join(dataDir, "progress.json");
+  return {
+    async load() {
+      const text = await readFile(progressPath, "utf8").catch((e: NodeJS.ErrnoException) => {
+        if (e.code === "ENOENT") return undefined;
+        throw new Error(`Could not read ${progressPath}: ${e.message}`);
+      });
+      if (text === undefined) return EMPTY_PROGRESS;
+      const parsed = ProgressData.safeParse(JSON.parse(text));
+      if (!parsed.success) throw new Error(`${progressPath} is corrupted: ${parsed.error.issues[0]?.message}`);
+      return parsed.data;
+    },
+    save: (p) => writeJsonAtomic(progressPath, ProgressData.parse(p)),
+    saveSheet: (r) => writeJsonAtomic(join(dataDir, "sheets", r.childId, `${safeName(r.code)}.json`), SheetRecord.parse(r)),
+    async findSheet(childId, code) {
+      const text = await readFile(join(dataDir, "sheets", childId, `${safeName(code)}.json`), "utf8").catch(() => undefined);
+      return text ? SheetRecord.parse(JSON.parse(text)) : undefined;
+    },
+  };
+}
+
+export function toSheetRecord(sheet: Sheet, meta: { childId: string; level: string; difficulty: number; date: string }): SheetRecord {
+  return {
+    code: sheet.code,
+    childId: meta.childId,
+    subject: sheet.subject,
+    level: meta.level,
+    difficulty: meta.difficulty,
+    date: meta.date,
+    title: sheet.title,
+    instructions: sheet.instructions,
+    answers: [...sheet.answers],
+    targetMinutes: sheet.targetMinutes,
+  };
+}
