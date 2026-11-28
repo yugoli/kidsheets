@@ -1,5 +1,5 @@
 import { mkdir, open, readFile, rm, stat, type FileHandle } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { claudeClientOrUndefined } from "../ai/services.js";
 import { loadFamilyConfig } from "../core/config.js";
 import { html } from "../core/html.js";
@@ -15,6 +15,8 @@ import { htmlDocument } from "../render/layout.js";
 import { createPdfRenderer, type PdfRenderer } from "../render/pdf.js";
 import type { MessagesClient } from "../ai/claude.js";
 import { today } from "./generate.js";
+import { collectUsage } from "../usage/log.js";
+import { callsLine } from "../usage/summary.js";
 
 export interface GradeOptions {
   readonly config: string;
@@ -130,7 +132,7 @@ export async function runGrade(opts: GradeOptions): Promise<void> {
     try {
       for (const path of photos) {
         try {
-          graded.push(await gradeOne(path, { client, config, store, renderer, dataDir: opts.dataDir, date }));
+          graded.push(await collectUsage({ job: "grade", photo: basename(path) }, () => gradeOne(path, { client, config, store, renderer, dataDir: opts.dataDir, date }), (calls) => calls.length && log.info(`  ${callsLine(calls)}`)));
         } catch (error) {
           const reason = (error as Error).message;
           log.warn(`${path}: ${reason} — moved to data/photos/unmatched`);

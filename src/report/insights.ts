@@ -65,6 +65,7 @@ export function summarizeForModel(week: WeekReport) {
 
 export async function writeInsights(client: MessagesClient, week: WeekReport): Promise<Insights> {
   return claudeJson(client, {
+    purpose: "insights",
     system:
       "You are an experienced early-childhood educator writing a short weekly progress note to two parents about their children's home worksheets (Kumon-style drills, Russian-math reasoning, reading, Chinese, science, philosophy). Be specific and grounded ONLY in the numbers and notes given; never invent results. Warm, plain language, no jargon, no praise inflation. Each bullet under 25 words. If little was graded, say so and suggest how to get photos in.",
     parts: [{ type: "text", text: `Week data (JSON):\n${JSON.stringify(summarizeForModel(week), null, 2)}\n\nWrite: a one-sentence headline; per child up to 3 wins, up to 3 things to watch, up to 3 concrete focus points for next week (mention any adjustments made and why); up to 3 tips for the parents.` }],

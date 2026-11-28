@@ -14,6 +14,7 @@ import { reportHtml, reportSubject } from "../src/report/email.js";
 import { basicInsights, summarizeForModel } from "../src/report/insights.js";
 import { gmailConfigured, sendReport } from "../src/report/send.js";
 import { decideAdjustment } from "../src/review/adjust.js";
+import { summarizeUsage } from "../src/usage/summary.js";
 
 const sp = (scores: Partial<ScoreEntry>[]): SubjectProgress => ({
   counters: {},
@@ -165,6 +166,15 @@ describe("weekly report", () => {
     expect(html).toContain("C03-001");
     expect(reportSubject(week)).toContain("Sam 80%");
     expect(JSON.stringify(summarizeForModel(week))).toContain("adjustmentsMade");
+  });
+
+  it("adds a Claude usage card when calls were logged, and omits it otherwise", () => {
+    const entry = { ts: "2026-11-26T10:00:00.000Z", day: "2026-11-26", purpose: "grade", requestedModel: "claude-opus-5-5", model: "claude-opus-5-5", fallback: false, effort: "medium", images: 1, latencyMs: 6000, stopReason: "end_turn", outcome: "ok" as const, inputTokens: 3000, outputTokens: 800, cacheReadTokens: 0, cacheWriteTokens: 0, costUsd: 0.028, attempts: [], tags: { photo: "a.jpg" }, meta: { confidence: "high" } };
+    const withUsage = reportHtml(week, basicInsights(week), (id) => `cid:${id}`, summarizeUsage([entry], { start: week.start, end: week.end }));
+    expect(withUsage).toContain("Claude usage");
+    expect(withUsage).toContain("$0.03");
+    expect(withUsage).toContain("claude-opus-5-5");
+    expect(reportHtml(week, basicInsights(week), (id) => `cid:${id}`, summarizeUsage([], { start: week.start, end: week.end }))).not.toContain("Claude usage");
   });
 
   it("refuses to send without Gmail credentials or recipients", async () => {

@@ -10,6 +10,8 @@ import { runFeedbackImport, runReview } from "./commands/review.js";
 import { runGrade } from "./commands/grade.js";
 import { runReport } from "./commands/report.js";
 import { runScheduleInstall, runScheduleUninstall } from "./commands/schedule.js";
+import { runUsage, usageLogPath } from "./commands/usage.js";
+import { setUsageLog } from "./usage/log.js";
 
 loadEnv();
 
@@ -21,6 +23,9 @@ const program = new Command()
   .option("--data <dir>", "progress + answer-key store", DEFAULT_DATA_DIR);
 
 const g = () => program.opts<{ config: string; data: string }>();
+
+// Every Claude call made by any command is logged (model, tokens, cost, latency) to <data>/usage.jsonl.
+program.hook("preAction", () => setUsageLog(usageLogPath(g().data)));
 
 program.command("init").description("create config/family.yaml from the example").action(() => runInit(g().config));
 
@@ -90,6 +95,13 @@ program
   .option("--send", "email it to report.to")
   .option("--to <emails>", "comma list, overrides report.to (e.g. a test to yourself)")
   .action((o) => runReport({ config: g().config, dataDir: g().data, end: o.end, send: o.send, to: o.to?.split(",").map((s: string) => s.trim()) }));
+
+program
+  .command("usage")
+  .description("Claude API cost, models used, speed and reliability (from the call log)")
+  .option("--days <n>", "how many days back, including today", "30")
+  .option("--json", "machine-readable output")
+  .action((o) => runUsage({ dataDir: g().data, days: Number(o.days), json: o.json }));
 
 const schedule = program.command("schedule").description("background jobs on this Mac (launchd)");
 schedule.command("install").description("auto-grade on new photos + Sunday 6pm report email").action(() => runScheduleInstall({ config: g().config, dataDir: g().data }));

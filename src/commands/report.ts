@@ -12,6 +12,9 @@ import { reportHtml, reportSubject } from "../report/email.js";
 import { basicInsights, writeInsights, type Insights } from "../report/insights.js";
 import { sendReport } from "../report/send.js";
 import { today } from "./generate.js";
+import { loadUsage } from "../usage/log.js";
+import { summarizeUsage, type UsageSummary } from "../usage/summary.js";
+import { usageLogPath } from "./usage.js";
 
 export interface ReportOptions {
   readonly config: string;
@@ -67,9 +70,11 @@ export async function runReport(opts: ReportOptions): Promise<void> {
     }
   }
 
+  // Loaded after insights so this week's insights call is included.
+  const usage: UsageSummary = summarizeUsage(await loadUsage(usageLogPath(opts.dataDir)), { start: week.start, end: week.end });
   const pngs = await chartPngs(week);
   const dataUrl = (id: string) => `data:image/png;base64,${pngs.get(id)?.toString("base64") ?? ""}`;
-  const fileHtml = reportHtml(week, insights, dataUrl);
+  const fileHtml = reportHtml(week, insights, dataUrl, usage);
   const dir = join(config.output.dir, "reports");
   await mkdir(dir, { recursive: true });
   const htmlPath = join(dir, `${end}.html`);
@@ -88,7 +93,7 @@ export async function runReport(opts: ReportOptions): Promise<void> {
     const id = await sendReport({
       to,
       subject: reportSubject(week),
-      html: reportHtml(week, insights, (cid) => `cid:${cid}`),
+      html: reportHtml(week, insights, (cid) => `cid:${cid}`, usage),
       images: [...pngs].map(([cid, png]) => ({ cid, png })),
       pdf: { filename: `learning-report-${end}.pdf`, content: await readFile(pdfPath) },
     });

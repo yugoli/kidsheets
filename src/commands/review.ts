@@ -1,5 +1,8 @@
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import type { MessagesClient, UserPart } from "../ai/claude.js";
+import { collectUsage } from "../usage/log.js";
+import { callsLine } from "../usage/summary.js";
 import { claudeClientOrUndefined } from "../ai/services.js";
 import { loadFamilyConfig } from "../core/config.js";
 import { log } from "../core/log.js";
@@ -69,6 +72,13 @@ export async function runReview(childId: string, photoPaths: readonly string[], 
   }
   const { child, outDir, paper, printer } = await findChild(opts.config, childId);
   const photos = await Promise.all(photoPaths.map(loadPhoto));
+  const tags = { job: "review", photo: photoPaths.map((p) => basename(p)).join("+"), childId };
+  const review = await collectUsage(tags, () => identifyAndGrade(client, child, photos, opts), (calls) => calls.length && log.info(`  ${callsLine(calls)}`));
+  await finish(opts, child, outDir, paper, printer, review.record, review.result);
+}
+
+async function identifyAndGrade(client: MessagesClient, child: { id: string; name: string; age: number }, photos: readonly UserPart[], opts: ReviewOptions) {
+  const childId = child.id;
   let code = opts.sheet;
   if (!code) {
     const id = await identifySheet(client, photos);
@@ -78,8 +88,8 @@ export async function runReview(childId: string, photoPaths: readonly string[], 
   }
   const record = await recordFor(opts.dataDir, childId, code);
   log.info(`Grading ${record.code} (${record.title}) for ${child.name}…`);
-  const review = await gradeSheet(client, { photos, record, childName: child.name, age: child.age });
-  await finish(opts, child, outDir, paper, printer, record, review);
+  const result = await gradeSheet(client, { photos, record, childName: child.name, age: child.age });
+  return { record, result };
 }
 
 /** Import a review JSON produced elsewhere (e.g. by Claude Code reading photos in chat). */

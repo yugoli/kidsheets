@@ -41,6 +41,7 @@ GEMINI_API_KEY=...      # Gemini coloring pages (image models need billing enabl
 | `grade [--inbox DIR]` | Grade every new photo in the inbox: read the sheet code, grade it, give feedback, auto-adjust |
 | `report [--end DATE] [--send] [--to a,b]` | Weekly report with charts, insights and adjustments, as a PDF; `--send` emails it |
 | `schedule install` / `schedule uninstall` | macOS background jobs: grade when photos arrive, and email the report every Sunday at 6pm |
+| `usage [--days 30] [--json]` | Claude API cost, the models that actually answered, speed and reliability, from the call log |
 | `binder [child]` | Print a binder cover, a divider for each section (curriculum steps, with Started and Mastered columns) and progress logs |
 
 Run with `npm run dev -- <command>`, or `npm run build` and then `node dist/cli.js <command>`.
@@ -104,6 +105,16 @@ Every sheet prints `sheet <CODE> · kid:<id>` in its header, and its answer key 
    - a suggested difficulty change, or a level change
 3. The next `generate` mixes focus items back in, Kumon-style. Mastered items drop out.
 4. Config changes happen only with `--apply`. Otherwise the review just prints the suggestion.
+
+### Cost and model tracking
+
+Every Claude call (identify, grade, weekly insights, reading passages) is appended to `data/usage.jsonl` with:
+- the model asked for and the model that answered (they differ when the server falls back after a refusal)
+- tokens (input, output including thinking, cache read/write) for each attempt, and the estimated cost from list prices in `src/usage/pricing.ts`
+- latency, stop reason, outcome (`ok`, `refusal`, `max_tokens`, `invalid_json`, `schema_mismatch`, `error`) and the request id
+- the photo, child and sheet it was for, plus the grader's confidence and whether the header was readable
+
+`grade` and `review` print a receipt per photo (`Claude: 2 calls · $0.04 · 9.8s · claude-opus-5-5`). `kidsheets usage` totals cost per photo, by model, purpose and day, with p50/p95 latency, output tokens/s, fallback and failure rates, and grader confidence. The weekly email has a short "Claude usage this week" card. Costs are estimates; your Anthropic Console bill is the source of truth. Photos graded by Claude Code in chat (`feedback-import`) run on your Claude Code plan and are not counted.
 
 **No Anthropic key?** Share the photos with Claude Code in chat and ask it to grade them into the `ReviewResult` format (`src/review/review.ts`). Then run `kidsheets feedback-import <child> review.json`.
 

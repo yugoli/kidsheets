@@ -172,6 +172,11 @@ src/cli.ts                    init · generate · record · status · advance ·
   - A grader killed mid-run no longer blocks later runs: a stale lock (dead process, or unreadable and over 2 hours old) is cleared automatically.
   - Photo inbox auto-grading verified under launchd.
 
+- **2026-11-27, Claude cost & performance tracking**
+  - Every Claude call is logged to `data/usage.jsonl`: requested vs answering model, tokens per attempt, estimated cost, latency, outcome, photo/child/sheet, grader confidence.
+  - A cost receipt for each photo in `grade` / `review`; new `usage` command; "Claude usage this week" card in the weekly email.
+  - Verified with a live call ($0.001).
+
 ## Your next steps
 
 1. Add your Anthropic key to `.env` yourself (choose "your own machine" when you create it): `echo 'ANTHROPIC_API_KEY=sk-ant-...' >> .env`

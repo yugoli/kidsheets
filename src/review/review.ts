@@ -109,10 +109,12 @@ export function normalizeCode(code: string): string {
 
 export async function identifySheet(client: MessagesClient, photos: readonly UserPart[]): Promise<{ sheetCode: string | null; childId: string | null }> {
   const r = await claudeJson(client, {
+    purpose: "identify",
     system: "You read printed worksheet headers. Reply with exactly what is printed, nothing inferred.",
     parts: [...photos, { type: "text", text: 'Top right of the header says "sheet <CODE> · kid:<ID>". Return the CODE (like "M-ADD10 · 012" or "M-ADD10-THINK · 004") and the ID. Use null if unreadable.' }],
     schema: IDENTIFY_SCHEMA,
     parse: (v) => IdentifyResult.parse(v),
+    describe: (v) => ({ readable: Boolean(v.sheetCode) }),
     maxTokens: 2000,
   });
   return { sheetCode: r.sheetCode ? normalizeCode(r.sheetCode) : null, childId: r.childId };
@@ -130,10 +132,12 @@ export async function gradeSheet(client: MessagesClient, opts: { photos: readonl
     ...record.answers.map((a) => `  ${a}`),
   ].join("\n");
   const result = await claudeJson(client, {
+    purpose: "grade",
     system: REVIEW_SYSTEM,
     parts: [...opts.photos, { type: "text", text: `${key}\n\nGrade the photographed sheet against this key.` }],
     schema: REVIEW_JSON_SCHEMA,
     parse: (v) => ReviewResult.parse(v),
+    describe: (v) => ({ confidence: v.confidence, correct: v.correct, total: v.total }),
   });
   if (result.correct > result.total) throw new Error(`Review returned an impossible score ${result.correct}/${result.total}`);
   return { ...result, sheetCode: record.code };
