@@ -1,9 +1,9 @@
-import { mkdir, mkdtemp, readdir, readFile, utimes, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readdir, readFile, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { MessagesClient } from "../src/ai/claude.js";
-import { runGrade } from "../src/commands/grade.js";
+import { runGrade, withLock } from "../src/commands/grade.js";
 import { plist } from "../src/commands/schedule.js";
 import { parseFamilyConfig } from "../src/core/config.js";
 import { listInbox } from "../src/photos.js";
@@ -51,6 +51,37 @@ describe("photo inbox", () => {
     for (const f of ["a.jpg", "b.HEIC", ".hidden.jpg", "notes.txt"]) await utimes(join(dir, f), old, old);
     expect((await listInbox(dir)).map((p) => p.split("/").pop())).toEqual(["a.jpg", "b.HEIC"]);
     expect(await listInbox(join(dir, "missing"))).toEqual([]);
+  });
+});
+
+describe("grading lock", () => {
+  const setup = async (content: string, ageMs = 0) => {
+    const dir = await mkdtemp(join(tmpdir(), "ks-lock-"));
+    const lock = join(dir, ".grade.lock");
+    await writeFile(lock, content);
+    if (ageMs) {
+      const t = new Date(Date.now() - ageMs);
+      await utimes(lock, t, t);
+    }
+    return { dir, lock };
+  };
+  const exists = (p: string) => access(p).then(() => true, () => false);
+
+  it("takes over a lock left by a process that died", async () => {
+    const { dir, lock } = await setup("2147483646");
+    expect(await withLock(dir, async () => "ran")).toBe("ran");
+    expect(await exists(lock)).toBe(false);
+  });
+  it("skips while the lock owner is still alive", async () => {
+    const { dir, lock } = await setup(String(process.pid));
+    expect(await withLock(dir, async () => "ran")).toBeUndefined();
+    expect(await exists(lock)).toBe(true);
+  });
+  it("skips a fresh lock with no pid yet, but takes over an old unreadable one", async () => {
+    const fresh = await setup("");
+    expect(await withLock(fresh.dir, async () => "ran")).toBeUndefined();
+    const old = await setup("", 3 * 60 * 60_000);
+    expect(await withLock(old.dir, async () => "ran")).toBe("ran");
   });
 });
 

@@ -1,4 +1,4 @@
-import { mkdir, open, rm } from "node:fs/promises";
+import { mkdir, open, readFile, rm, stat, type FileHandle } from "node:fs/promises";
 import { join } from "node:path";
 import { claudeClientOrUndefined } from "../ai/services.js";
 import { loadFamilyConfig } from "../core/config.js";
@@ -25,14 +25,53 @@ export interface GradeOptions {
   readonly client?: MessagesClient;
 }
 
+/** A lock with no readable pid older than this is treated as abandoned. */
+const UNREADABLE_LOCK_MAX_AGE_MS = 2 * 60 * 60_000;
+
+function pidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    // EPERM: the process exists but belongs to someone else.
+    return (err as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/** True when the existing lock was left by a run that is gone (killed, crashed, machine slept mid-run). */
+async function lockIsStale(lock: string): Promise<boolean> {
+  try {
+    const pid = Number.parseInt((await readFile(lock, "utf8")).trim(), 10);
+    if (Number.isInteger(pid) && pid > 0) return !pidAlive(pid);
+    const { mtimeMs } = await stat(lock);
+    return Date.now() - mtimeMs > UNREADABLE_LOCK_MAX_AGE_MS;
+  } catch {
+    return false; // vanished or unreadable right now: let the owner finish
+  }
+}
+
+async function acquire(lock: string): Promise<FileHandle | undefined> {
+  try {
+    return await open(lock, "wx");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+  }
+  if (!(await lockIsStale(lock))) return undefined;
+  log.info("Removing a stale grading lock left by an earlier run.");
+  await rm(lock, { force: true });
+  try {
+    return await open(lock, "wx");
+  } catch {
+    return undefined; // another run grabbed it first
+  }
+}
+
 /** One grader at a time (launchd can fire again while a batch is running). */
-async function withLock<T>(dataDir: string, fn: () => Promise<T>): Promise<T | undefined> {
+export async function withLock<T>(dataDir: string, fn: () => Promise<T>): Promise<T | undefined> {
   await mkdir(dataDir, { recursive: true });
   const lock = join(dataDir, ".grade.lock");
-  let handle;
-  try {
-    handle = await open(lock, "wx");
-  } catch {
+  const handle = await acquire(lock);
+  if (!handle) {
     log.info("Another grading run is in progress — skipping.");
     return undefined;
   }
