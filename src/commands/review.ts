@@ -2,11 +2,11 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { claudeClientOrUndefined } from "../ai/services.js";
 import { loadFamilyConfig } from "../core/config.js";
-import { editSubjectFile } from "../core/config-edit.js";
 import { log } from "../core/log.js";
 import type { Child } from "../core/schema.js";
 import { createProgressStore, type SheetRecord } from "../progress/store.js";
-import { applyReview, feedbackCard, recommendedPatch } from "../review/apply.js";
+import { feedbackCard } from "../review/apply.js";
+import { autoAdjust, recordReview } from "../grading.js";
 import { gradeSheet, identifySheet, loadPhoto, normalizeCode, ReviewResult } from "../review/review.js";
 import { htmlDocument } from "../render/layout.js";
 import { createPdfRenderer } from "../render/pdf.js";
@@ -30,7 +30,7 @@ async function findChild(configPath: string, childId: string): Promise<{ child: 
 /** Shared tail for CLI review and chat import: save score + focus, print, optional config change, feedback card. */
 async function finish(opts: ReviewOptions, child: Child, outDir: string, paper: "letter" | "a4", printer: "bw" | "color", record: SheetRecord, review: ReviewResult): Promise<void> {
   const store = createProgressStore(opts.dataDir);
-  await store.save(applyReview(await store.load(), record, review, today()));
+  await recordReview(store, record, review, today());
 
   log.info(`\n${record.code} — ${record.title}: ${review.correct}/${review.total} ${"⭐".repeat(review.stars)}`);
   review.items.filter((i) => !i.correct).forEach((i) => log.info(`  ✗ ${i.item}: wrote "${i.childAnswer}" — ${i.note}`));
@@ -38,14 +38,12 @@ async function finish(opts: ReviewOptions, child: Child, outDir: string, paper: 
   log.info(`  Parent: ${review.parentSummary}`);
   if (review.focusAdd.length) log.info(`  Next sheets will re-practice: ${review.focusAdd.join(", ")}`);
 
-  const settings = child.subjects[record.subject];
-  const rec = settings ? recommendedPatch(record, review, settings) : undefined;
-  if (rec && opts.apply) {
-    await editSubjectFile(opts.config, child.id, record.subject, rec.patch);
-    log.info(`  ✔ Applied: ${rec.summary}`);
-  } else if (rec) {
-    log.info(`  Suggestion: ${rec.summary}  (re-run with --apply, or: kidsheets set ${child.id} ${record.subject} ...)`);
-  }
+  const config = await loadFamilyConfig(opts.config);
+  const apply = opts.apply ?? config.review.autoApply;
+  const changes = await autoAdjust({ configPath: opts.config, store, child, subjects: [record.subject], apply, date: today() });
+  changes.forEach((c) =>
+    log.info(`  ${c.applied ? "⚙ Adjusted" : "💡 Suggested"}: ${c.from.level} d${c.from.difficulty} → ${c.to.level} d${c.to.difficulty} (${c.reason})`),
+  );
 
   const renderer = await createPdfRenderer();
   try {

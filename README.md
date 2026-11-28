@@ -38,6 +38,9 @@ GEMINI_API_KEY=...      # Gemini coloring pages (image models need billing enabl
 | `record <child> "<CODE>" 18/20 [minutes]` | Log a score you graded by hand |
 | `status [child]` | Show levels, recent scores, focus items, and move-up hints |
 | `advance <child> <subject>` | Move up one level on the ladder |
+| `grade [--inbox DIR]` | Grade every new photo in the inbox: read the sheet code, grade it, give feedback, auto-adjust |
+| `report [--end DATE] [--send] [--to a,b]` | Weekly report with charts, insights and adjustments, as a PDF; `--send` emails it |
+| `schedule install` / `schedule uninstall` | macOS background jobs: grade when photos arrive, and email the report every Sunday at 6pm |
 | `binder [child]` | Print a binder cover, a divider for each section (curriculum steps, with Started and Mastered columns) and progress logs |
 
 Run with `npm run dev -- <command>`, or `npm run build` and then `node dist/cli.js <command>`.
@@ -74,6 +77,19 @@ The **level** is *what* is being learned (e.g. `M-ADD10`, adding within 10). The
 **Style** (math): `kumon` gives timed drills only, `rsm` gives reasoning only, and `mixed` gives one drill sheet and one reasoning sheet each day.
 
 Moving up: `status` suggests **advance** after 3 sheets in a row at 90% or better, within the target time when you recorded one. It suggests **easier** after 2 sheets under 60%.
+
+## Hands-off mode (photo inbox → auto-grade → weekly email)
+
+1. In `config/family.yaml`, set `review.inbox` to a folder your phone can save into, such as an iCloud Drive folder, and set `report.to` to your email list.
+2. Add `ANTHROPIC_API_KEY`, `GMAIL_USER` and `GMAIL_APP_PASSWORD` to `.env`. The last one is a Gmail App Password.
+3. Run `npm run build && node dist/cli.js schedule install`.
+
+After that, every photo saved to the inbox is graded within a minute, with HEIC converted automatically. The photo is filed under `data/photos/graded/`, and any photo it can't read goes to `data/photos/unmatched/` with a note explaining why. Adjustments only happen after steady evidence:
+- 3 sheets in a row at 90% or better → move up a level
+- 2 sheets under 60% → easier
+- 2 "too easy" (or "too hard") verdicts in a row → change difficulty by one
+
+Every change is logged. On Sunday evening an email goes out with the charts, Claude's insights, the adjustments made and the sheets not turned in, plus a PDF copy.
 
 ## The photo feedback loop
 

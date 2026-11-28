@@ -37,6 +37,20 @@ export const FamilyConfig = z.object({
       printer: z.enum(["bw", "color"]).default("bw"),
     })
     .prefault({}),
+  review: z
+    .object({
+      /** Folder watched for photos of finished sheets (e.g. an iCloud Drive folder your phone saves to). */
+      inbox: z.string().default("inbox"),
+      /** Apply difficulty / level changes automatically (all changes are logged for the weekly report). */
+      autoApply: z.boolean().default(true),
+    })
+    .prefault({}),
+  report: z
+    .object({
+      /** Weekly report recipients. */
+      to: z.array(z.email()).default([]),
+    })
+    .prefault({}),
   ai: z
     .object({
       /** Use Claude for fresh passages / science / philosophy when credentials exist. */

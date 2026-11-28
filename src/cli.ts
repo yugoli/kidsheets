@@ -7,6 +7,9 @@ import { DEFAULT_DATA_DIR } from "./progress/store.js";
 import { runGenerate } from "./commands/generate.js";
 import { runAdvance, runBinder, runInit, runMenu, runRecord, runSet, runStatus, readVersion } from "./commands/manage.js";
 import { runFeedbackImport, runReview } from "./commands/review.js";
+import { runGrade } from "./commands/grade.js";
+import { runReport } from "./commands/report.js";
+import { runScheduleInstall, runScheduleUninstall } from "./commands/schedule.js";
 
 loadEnv();
 
@@ -73,6 +76,24 @@ program
   .command("status [child]")
   .description("levels, recent scores, focus items and move-up suggestions")
   .action((child) => runStatus({ config: g().config, dataDir: g().data }, child));
+
+program
+  .command("grade")
+  .description("grade every new photo in the inbox, give feedback, and auto-adjust difficulty")
+  .option("--inbox <dir>", "override the inbox folder from the config")
+  .action((o) => runGrade({ config: g().config, dataDir: g().data, inbox: o.inbox }));
+
+program
+  .command("report")
+  .description("weekly report with charts, insights and adjustments (PDF; --send emails it)")
+  .option("--end <YYYY-MM-DD>", "last day of the week (default today)")
+  .option("--send", "email it to report.to")
+  .option("--to <emails>", "comma list, overrides report.to (e.g. a test to yourself)")
+  .action((o) => runReport({ config: g().config, dataDir: g().data, end: o.end, send: o.send, to: o.to?.split(",").map((s: string) => s.trim()) }));
+
+const schedule = program.command("schedule").description("background jobs on this Mac (launchd)");
+schedule.command("install").description("auto-grade on new photos + Sunday 6pm report email").action(() => runScheduleInstall({ config: g().config, dataDir: g().data }));
+schedule.command("uninstall").description("remove the background jobs").action(() => runScheduleUninstall());
 
 program
   .command("binder [child]")

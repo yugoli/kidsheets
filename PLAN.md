@@ -162,6 +162,12 @@ src/cli.ts                    init · generate · record · status · advance ·
   - Coloring-key swatches are empty boxes for a grown-up to pre-color.
   - `printer: color` restores full color.
 
+- **2026-11-27, hands-off mode**
+  - Answer-key PDFs off; the keys are still saved internally for grading.
+  - Photos saved to an iCloud Drive inbox are graded automatically (launchd watches the folder).
+  - Steady auto-adjustments, each one logged.
+  - Weekly email every Sunday at 6pm: charts, Claude insights, adjustments, sheets not turned in, and a PDF copy.
+
 ## Your next steps
 
 1. Add your Anthropic key to `.env` yourself (choose "your own machine" when you create it): `echo 'ANTHROPIC_API_KEY=sk-ant-...' >> .env`

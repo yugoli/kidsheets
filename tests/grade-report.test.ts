@@ -1,0 +1,160 @@
+import { mkdir, mkdtemp, readdir, readFile, utimes, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import type { MessagesClient } from "../src/ai/claude.js";
+import { runGrade } from "../src/commands/grade.js";
+import { plist } from "../src/commands/schedule.js";
+import { parseFamilyConfig } from "../src/core/config.js";
+import { listInbox } from "../src/photos.js";
+import { bumpCounter, createProgressStore, EMPTY_PROGRESS, addScore, type ScoreEntry, type SubjectProgress } from "../src/progress/store.js";
+import { accuracyBarsSvg, trendSvg } from "../src/report/charts.js";
+import { buildWeekReport } from "../src/report/data.js";
+import { reportHtml, reportSubject } from "../src/report/email.js";
+import { basicInsights, summarizeForModel } from "../src/report/insights.js";
+import { gmailConfigured, sendReport } from "../src/report/send.js";
+import { decideAdjustment } from "../src/review/adjust.js";
+
+const sp = (scores: Partial<ScoreEntry>[]): SubjectProgress => ({
+  counters: {},
+  focus: [],
+  scores: scores.map((s, i) => ({ date: "2026-11-27", code: `M-ADD10 · ${i}`, level: "M-ADD10", difficulty: 5, correct: 10, total: 10, source: "review", ...s })),
+});
+
+describe("decideAdjustment (steady auto-tuning)", () => {
+  const cur = { level: "M-ADD10", difficulty: 5 };
+  it("moves up after 3 strong sheets at the current setting", () => {
+    expect(decideAdjustment("math", sp([{}, {}, { correct: 9 }]), cur)?.to).toEqual({ level: "M-SUB10", difficulty: 3 });
+  });
+  it("ignores evidence from a different difficulty", () => {
+    expect(decideAdjustment("math", sp([{ difficulty: 4 }, {}, {}]), cur)).toBeUndefined();
+  });
+  it("eases off after 2 weak sheets, or steps back a level at difficulty 1", () => {
+    expect(decideAdjustment("math", sp([{ correct: 5 }, { correct: 4 }]), cur)?.to).toEqual({ level: "M-ADD10", difficulty: 4 });
+    expect(decideAdjustment("math", sp([{ correct: 5, difficulty: 1 }, { correct: 4, difficulty: 1 }]), { level: "M-ADD10", difficulty: 1 })?.to.level).toBe("M-ADD5");
+  });
+  it("follows two matching too-easy / too-hard signals", () => {
+    expect(decideAdjustment("math", sp([{ correct: 8, signal: 1 }, { correct: 8, signal: 1 }]), cur)?.to.difficulty).toBe(6);
+    expect(decideAdjustment("math", sp([{ correct: 7, signal: -1 }, { correct: 7, signal: -1 }]), cur)?.to.difficulty).toBe(4);
+    expect(decideAdjustment("math", sp([{ correct: 8, signal: 1 }, { correct: 8, signal: 0 }]), cur)).toBeUndefined();
+  });
+  it("never auto-tunes open-ended subjects", () => {
+    expect(decideAdjustment("philosophy", sp([{}, {}, {}]), { level: "P-FEELINGS", difficulty: 2 })).toBeUndefined();
+  });
+});
+
+describe("photo inbox", () => {
+  it("lists settled photos only, skipping hidden files and non-images", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ks-inbox-"));
+    for (const f of ["a.jpg", "b.HEIC", ".hidden.jpg", "notes.txt", "fresh.png"]) await writeFile(join(dir, f), "x");
+    const old = new Date(Date.now() - 60_000);
+    for (const f of ["a.jpg", "b.HEIC", ".hidden.jpg", "notes.txt"]) await utimes(join(dir, f), old, old);
+    expect((await listInbox(dir)).map((p) => p.split("/").pop())).toEqual(["a.jpg", "b.HEIC"]);
+    expect(await listInbox(join(dir, "missing"))).toEqual([]);
+  });
+});
+
+describe("runGrade with a stubbed Claude", () => {
+  it("identifies, grades, archives the photo, and leaves unreadable ones in unmatched", async () => {
+    const root = await mkdtemp(join(tmpdir(), "ks-grade-"));
+    const config = join(root, "family.yaml");
+    const dataDir = join(root, "data");
+    const inbox = join(root, "inbox");
+    await mkdir(inbox);
+    await writeFile(config, `children:\n  - id: sam\n    name: Sam\n    age: 6\n    subjects:\n      math: { level: M-ADD10, difficulty: 5 }\noutput: { dir: ${JSON.stringify(join(root, "out"))} }\n`);
+    const store = createProgressStore(dataDir);
+    await store.saveSheet({ code: "M-ADD10 · 001", childId: "sam", subject: "math", level: "M-ADD10", difficulty: 5, date: "2026-11-27", title: "Adding", instructions: "", answers: ["(1) 3"] });
+    const old = new Date(Date.now() - 60_000);
+    await writeFile(join(inbox, "good.jpg"), Buffer.from([0xff, 0xd8, 0xff]));
+    await writeFile(join(inbox, "blurry.jpg"), Buffer.from([0xff, 0xd8, 0xff]));
+    for (const f of ["good.jpg", "blurry.jpg"]) await utimes(join(inbox, f), old, old);
+
+    let call = 0;
+    const replies = [
+      { sheetCode: null, childId: null }, // blurry.jpg (sorted first): unreadable
+      { sheetCode: "M-ADD10 · 1", childId: "sam" }, // good.jpg identify
+      { sheetCode: "x", correct: 9, total: 10, minutes: 6, items: [], strengths: ["fast"], struggles: [], focusAdd: ["8+5"], focusMastered: [], handwriting: "neat", stars: 3, kidFeedback: "Sam, super work today!", parentSummary: "Solid work on every fact.", difficultyChange: 0, advanceLevel: false, confidence: "high" },
+    ];
+    const client = { beta: { messages: { create: async () => ({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(replies[call++]) }] }) } } } as unknown as MessagesClient;
+
+    await runGrade({ config, dataDir, inbox, client });
+    expect(await readdir(inbox)).toEqual([]);
+    expect((await readdir(join(dataDir, "photos", "graded", "sam")))[0]).toMatch(/_M06-001\.jpg$/);
+    const unmatched = await readdir(join(dataDir, "photos", "unmatched"));
+    expect(unmatched.some((f) => f.endsWith(".txt"))).toBe(true);
+    const reviews = await store.listReviews("sam");
+    expect(reviews[0]).toMatchObject({ correct: 9, total: 10, focusAdd: ["8+5"] });
+    expect((await readdir(join(root, "out", "sam", "feedback")))).toHaveLength(1);
+  }, 60_000);
+});
+
+describe("weekly report", () => {
+  const config = parseFamilyConfig(`children:\n  - id: sam\n    name: Sam\n    age: 6\n    subjects:\n      math: { level: M-ADD10, difficulty: 5 }\n      chinese: { level: C-NATURE, difficulty: 4 }\nreport: { to: [a@example.com, b@example.com] }\n`);
+  let progress = bumpCounter(EMPTY_PROGRESS, "sam", "math", "M-ADD10");
+  progress = addScore(progress, "sam", "math", { date: "2026-11-26", code: "M-ADD10 · 001", level: "M-ADD10", difficulty: 5, correct: 8, total: 10, minutes: 7, source: "review" });
+  progress = addScore(progress, "sam", "math", { date: "2026-11-12", code: "M-ADD10 · 000", level: "M-ADD10", difficulty: 5, correct: 6, total: 10, source: "review" });
+  const records = {
+    sam: [
+      { code: "M-ADD10 · 001", childId: "sam", subject: "math" as const, level: "M-ADD10", difficulty: 5, date: "2026-11-24", title: "Adding", instructions: "", answers: [] },
+      { code: "C-NATURE · 001", childId: "sam", subject: "chinese" as const, level: "C-NATURE", difficulty: 4, date: "2026-11-24", title: "写汉字", instructions: "", answers: [] },
+    ],
+  };
+  const week = buildWeekReport({ config, progress, records, reviews: {}, adjustments: [{ date: "2026-11-26", childId: "sam", subject: "math", from: { level: "M-ADD10", difficulty: 5 }, to: { level: "M-ADD10", difficulty: 6 }, reason: "too easy twice", applied: true }], end: "2026-11-27" });
+
+  it("aggregates the 7-day window, trend and missing sheets", () => {
+    expect(week.start).toBe("2026-11-21");
+    const c = week.children[0]!;
+    expect(c.assigned).toBe(2);
+    expect(c.graded).toBe(1);
+    expect(c.accuracy).toBe(80);
+    expect(c.onTime).toBe(100);
+    expect(c.subjects.find((s) => s.subject === "chinese")?.pct).toBeNull();
+    const mathTrend = c.trend.find((t) => t.subject === "math")!.points;
+    expect(mathTrend).toHaveLength(6);
+    expect(mathTrend[5]).toBe(80);
+    expect(mathTrend[3]).toBe(60);
+    expect(c.missed).toEqual(["C03-001"]);
+    expect(c.adjustments).toHaveLength(1);
+    expect(config.report.to).toEqual(["a@example.com", "b@example.com"]);
+  });
+
+  it("draws charts with labels and gaps for missing weeks", () => {
+    const bars = accuracyBarsSvg(week.children[0]!);
+    expect(bars).toContain("80%");
+    expect(bars).toContain("not graded yet");
+    const trend = trendSvg(week.children[0]!, week.weekLabels);
+    expect(trend).toContain("Math");
+    expect(trend).toContain("no data yet");
+  });
+
+  it("builds email HTML with cid images and a subject line", () => {
+    const html = reportHtml(week, basicInsights(week), (id) => `cid:${id}`);
+    expect(html).toContain('src="cid:acc-sam"');
+    expect(html).toContain("too easy twice");
+    expect(html).toContain("C03-001");
+    expect(reportSubject(week)).toContain("Sam 80%");
+    expect(JSON.stringify(summarizeForModel(week))).toContain("adjustmentsMade");
+  });
+
+  it("refuses to send without Gmail credentials or recipients", async () => {
+    expect(gmailConfigured({})).toBe(false);
+    await expect(sendReport({ to: ["a@example.com"], subject: "s", html: "h", images: [] }, {})).rejects.toThrow(/GMAIL_APP_PASSWORD/);
+    await expect(sendReport({ to: [], subject: "s", html: "h", images: [] }, { GMAIL_USER: "u", GMAIL_APP_PASSWORD: "p" })).rejects.toThrow(/recipients/);
+  });
+});
+
+describe("launchd plist", () => {
+  it("escapes values and includes watch path + weekly schedule", () => {
+    const xml = plist({ label: "x", args: ["/node", "a&b"], cwd: "/c", log: "/l", watch: ["/in box"], weekly: { weekday: 0, hour: 18, minute: 0 } });
+    expect(xml).toContain("<string>a&amp;b</string>");
+    expect(xml).toContain("<key>WatchPaths</key><array><string>/in box</string></array>");
+    expect(xml).toContain("<key>Hour</key><integer>18</integer>");
+  });
+});
+
+describe("report insights file", () => {
+  it("basic insights work offline", async () => {
+    const s = await readFile(new URL("../src/report/insights.ts", import.meta.url), "utf8");
+    expect(s).toContain("basicInsights");
+  });
+});

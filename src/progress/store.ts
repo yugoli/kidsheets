@@ -17,6 +17,8 @@ export const ScoreEntry = z.object({
   minutes: z.number().positive().optional(),
   source: z.enum(["manual", "review"]),
   note: z.string().optional(),
+  /** Reviewer's "make it harder (+1) / easier (-1)" signal for this sheet. */
+  signal: z.union([z.literal(-1), z.literal(0), z.literal(1)]).optional(),
 });
 export type ScoreEntry = z.infer<typeof ScoreEntry>;
 
@@ -47,6 +49,32 @@ export const SheetRecord = z.object({
   targetMinutes: z.number().optional(),
 });
 export type SheetRecord = z.infer<typeof SheetRecord>;
+
+export const Adjustment = z.object({
+  date: z.string(),
+  childId: z.string(),
+  subject: SubjectId,
+  from: z.object({ level: z.string(), difficulty: z.number().int() }),
+  to: z.object({ level: z.string(), difficulty: z.number().int() }),
+  reason: z.string(),
+  applied: z.boolean(),
+});
+export type Adjustment = z.infer<typeof Adjustment>;
+
+export const SavedReview = z.object({
+  childId: z.string(),
+  code: z.string(),
+  subject: SubjectId,
+  gradedAt: z.string(),
+  correct: z.number().int(),
+  total: z.number().int(),
+  strengths: z.array(z.string()),
+  struggles: z.array(z.string()),
+  parentSummary: z.string(),
+  kidFeedback: z.string(),
+  focusAdd: z.array(z.string()),
+});
+export type SavedReview = z.infer<typeof SavedReview>;
 
 export const EMPTY_PROGRESS: ProgressData = { version: 1, children: {} };
 const EMPTY_SUBJECT: SubjectProgress = { counters: {}, focus: [], scores: [] };
@@ -90,10 +118,11 @@ export function rewindForRedo(p: ProgressData, records: readonly SheetRecord[]):
   return [...lowest.values()].reduce((acc, x) => setCounter(acc, x.childId, x.subject, x.level, x.n - 1), p);
 }
 
+/** Adds a score; a re-graded sheet (same code) replaces its earlier score. */
 export function addScore(p: ProgressData, childId: string, subject: SubjectId, entry: ScoreEntry): ProgressData {
   const valid = ScoreEntry.parse(entry);
   if (valid.correct > valid.total) throw new Error(`Score ${valid.correct}/${valid.total} is impossible`);
-  return withSubject(p, childId, subject, (s) => ({ ...s, scores: [...s.scores, valid].slice(-MAX_SCORES) }));
+  return withSubject(p, childId, subject, (s) => ({ ...s, scores: [...s.scores.filter((x) => x.code !== valid.code), valid].slice(-MAX_SCORES) }));
 }
 
 /** New focus items lead; mastered items drop out; capped so sheets stay mostly fresh. */
@@ -111,8 +140,8 @@ export type Suggestion = { kind: "advance" | "easier" | "harder" | "keep"; reaso
  * Kumon-ish mastery rule: 3 recent sheets at this level >= 90% (and within target time
  * when timed) → move up. Two recent sheets < 60% → make it easier.
  */
-export function suggest(progress: SubjectProgress, level: string, targetMinutes?: number): Suggestion {
-  const recent = progress.scores.filter((s) => s.level === level).slice(-3);
+export function suggest(progress: SubjectProgress, level: string, targetMinutes?: number, difficulty?: number): Suggestion {
+  const recent = progress.scores.filter((s) => s.level === level && (difficulty === undefined || s.difficulty === difficulty)).slice(-3);
   const pct = (s: ScoreEntry) => s.correct / s.total;
   if (recent.length >= 2 && recent.slice(-2).every((s) => pct(s) < 0.6)) {
     return { kind: "easier", reason: "last two sheets under 60%" };
@@ -147,6 +176,10 @@ export interface ProgressStore {
   findSheet(childId: string, code: string): Promise<SheetRecord | undefined>;
   listSheets(childId: string): Promise<SheetRecord[]>;
   deleteSheet(childId: string, code: string): Promise<void>;
+  saveReview(review: SavedReview): Promise<void>;
+  listReviews(childId: string): Promise<SavedReview[]>;
+  loadAdjustments(): Promise<Adjustment[]>;
+  appendAdjustment(a: Adjustment): Promise<void>;
 }
 
 export function createProgressStore(dataDir: string = DEFAULT_DATA_DIR): ProgressStore {
@@ -167,6 +200,21 @@ export function createProgressStore(dataDir: string = DEFAULT_DATA_DIR): Progres
     async findSheet(childId, code) {
       const text = await readFile(join(dataDir, "sheets", childId, `${safeName(code)}.json`), "utf8").catch(() => undefined);
       return text ? SheetRecord.parse(JSON.parse(text)) : undefined;
+    },
+    saveReview: (r) => writeJsonAtomic(join(dataDir, "reviews", r.childId, `${safeName(r.code)}.json`), SavedReview.parse(r)),
+    async listReviews(childId) {
+      const dir = join(dataDir, "reviews", childId);
+      const files = await readdir(dir).catch(() => [] as string[]);
+      const texts = await Promise.all(files.filter((f) => f.endsWith(".json")).map((f) => readFile(join(dir, f), "utf8")));
+      return texts.map((t) => SavedReview.parse(JSON.parse(t)));
+    },
+    async loadAdjustments() {
+      const text = await readFile(join(dataDir, "adjustments.json"), "utf8").catch(() => "[]");
+      return z.array(Adjustment).parse(JSON.parse(text));
+    },
+    async appendAdjustment(a) {
+      const all = await this.loadAdjustments();
+      await writeJsonAtomic(join(dataDir, "adjustments.json"), [...all, Adjustment.parse(a)].slice(-500));
     },
     async deleteSheet(childId, code) {
       await rm(join(dataDir, "sheets", childId, `${safeName(code)}.json`), { force: true });

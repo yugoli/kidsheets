@@ -19,7 +19,7 @@ import {
   type ScoreEntry,
   type SheetRecord,
 } from "../src/progress/store.js";
-import { applyReview, feedbackCard, recommendedPatch } from "../src/review/apply.js";
+import { applyReview, feedbackCard } from "../src/review/apply.js";
 import { gradeSheet, normalizeCode, ReviewResult, type ReviewResult as Review } from "../src/review/review.js";
 import { htmlDocument, renderAnswerKey, renderSheet } from "../src/render/layout.js";
 
@@ -39,9 +39,10 @@ children:
 `;
 const config = parseFamilyConfig(YAML);
 
+let scoreSeq = 0;
 const score = (correct: number, total = 10, minutes?: number): ScoreEntry => ({
   date: "2026-11-27",
-  code: "M-ADD10 · 001",
+  code: `M-ADD10 · ${String(++scoreSeq).padStart(3, "0")}`,
   level: "M-ADD10",
   difficulty: 5,
   correct,
@@ -207,13 +208,6 @@ describe("photo review loop", () => {
     expect(sp.focus).toEqual(["7+5", "8+6"]);
     const next = await buildPacket({ config, child: config.children[0]!, progress: p, days: 1, startDate: "2026-11-28", ai: {}, subjects: ["math"] });
     expect(next.sheets[0]!.sheet.body).toMatch(/<span>7<\/span> \+ <span>5<\/span>/);
-  });
-
-  it("recommends config changes only when confident", () => {
-    expect(recommendedPatch(record, review, { level: "M-ADD10", difficulty: 5 })).toBeUndefined();
-    expect(recommendedPatch(record, { ...review, difficultyChange: 1 }, { level: "M-ADD10", difficulty: 5 })?.patch).toEqual({ difficulty: 6 });
-    expect(recommendedPatch(record, { ...review, advanceLevel: true }, { level: "M-ADD10", difficulty: 5 })?.patch).toEqual({ level: "M-SUB10", difficulty: 3 });
-    expect(recommendedPatch(record, { ...review, advanceLevel: true, confidence: "low" }, { level: "M-ADD10", difficulty: 5 })).toBeUndefined();
   });
 
   it("grades photos against the saved answer key via Claude", async () => {
