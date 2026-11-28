@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 import { SubjectId, type Sheet } from "../core/schema.js";
@@ -70,6 +70,26 @@ export function bumpCounter(p: ProgressData, childId: string, subject: SubjectId
   return withSubject(p, childId, subject, (s) => ({ ...s, counters: { ...s.counters, [level]: (s.counters[level] ?? 0) + 1 } }));
 }
 
+export function setCounter(p: ProgressData, childId: string, subject: SubjectId, level: string, value: number): ProgressData {
+  return withSubject(p, childId, subject, (s) => ({ ...s, counters: { ...s.counters, [level]: Math.max(0, value) } }));
+}
+
+/**
+ * Rewind counters so sheets already generated for these dates are produced again with the
+ * same numbers (used by `generate --redo`). Each level goes back to its lowest sheet number seen.
+ */
+export function rewindForRedo(p: ProgressData, records: readonly SheetRecord[]): ProgressData {
+  const lowest = new Map<string, { childId: string; subject: SubjectId; level: string; n: number }>();
+  for (const r of records) {
+    const n = Number(/(\d+)\s*$/.exec(r.code)?.[1]);
+    if (!Number.isFinite(n)) continue;
+    const key = `${r.childId}|${r.subject}|${r.level}`;
+    const prev = lowest.get(key);
+    if (!prev || n < prev.n) lowest.set(key, { childId: r.childId, subject: r.subject, level: r.level, n });
+  }
+  return [...lowest.values()].reduce((acc, x) => setCounter(acc, x.childId, x.subject, x.level, x.n - 1), p);
+}
+
 export function addScore(p: ProgressData, childId: string, subject: SubjectId, entry: ScoreEntry): ProgressData {
   const valid = ScoreEntry.parse(entry);
   if (valid.correct > valid.total) throw new Error(`Score ${valid.correct}/${valid.total} is impossible`);
@@ -125,6 +145,7 @@ export interface ProgressStore {
   save(p: ProgressData): Promise<void>;
   saveSheet(record: SheetRecord): Promise<void>;
   findSheet(childId: string, code: string): Promise<SheetRecord | undefined>;
+  listSheets(childId: string): Promise<SheetRecord[]>;
 }
 
 export function createProgressStore(dataDir: string = DEFAULT_DATA_DIR): ProgressStore {
@@ -145,6 +166,12 @@ export function createProgressStore(dataDir: string = DEFAULT_DATA_DIR): Progres
     async findSheet(childId, code) {
       const text = await readFile(join(dataDir, "sheets", childId, `${safeName(code)}.json`), "utf8").catch(() => undefined);
       return text ? SheetRecord.parse(JSON.parse(text)) : undefined;
+    },
+    async listSheets(childId) {
+      const dir = join(dataDir, "sheets", childId);
+      const files = await readdir(dir).catch(() => [] as string[]);
+      const texts = await Promise.all(files.filter((f) => f.endsWith(".json")).map((f) => readFile(join(dir, f), "utf8")));
+      return texts.map((t) => SheetRecord.parse(JSON.parse(t)));
     },
   };
 }

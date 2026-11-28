@@ -5,7 +5,7 @@ import { loadFamilyConfig } from "../core/config.js";
 import { log } from "../core/log.js";
 import { SubjectId, type FamilyConfig } from "../core/schema.js";
 import { buildPacket, addDays } from "../packet.js";
-import { createProgressStore } from "../progress/store.js";
+import { createProgressStore, rewindForRedo } from "../progress/store.js";
 import { htmlDocument, renderAnswerKey, renderSheet } from "../render/layout.js";
 import { createPdfRenderer } from "../render/pdf.js";
 
@@ -18,6 +18,8 @@ export interface GenerateOptions {
   readonly subjects?: string;
   readonly html?: boolean;
   readonly dryRun?: boolean;
+  /** Regenerate sheets already made for these dates (same sheet numbers, overwrites PDFs). */
+  readonly redo?: boolean;
 }
 
 export function today(): string {
@@ -50,6 +52,12 @@ export async function runGenerate(opts: GenerateOptions): Promise<void> {
 
   try {
     for (const child of pickChildren(config, opts.child)) {
+      if (opts.redo) {
+        const end = addDays(start, opts.days - 1);
+        const made = (await store.listSheets(child.id)).filter((r) => r.date >= start && r.date <= end);
+        progress = rewindForRedo(progress, made);
+        if (made.length) log.info(`${child.name}: redoing ${made.length} sheet(s) from ${start}${opts.days > 1 ? ` to ${end}` : ""}`);
+      }
       const packet = await buildPacket({ config, child, progress, days: opts.days, startDate: start, ai, subjects });
       packet.warnings.forEach((w) => log.warn(w));
       const end = addDays(start, opts.days - 1);
@@ -59,7 +67,7 @@ export async function runGenerate(opts: GenerateOptions): Promise<void> {
         packet.sheets.forEach(({ date, sheet }) => log.info(`  ${date}  ${sheet.code.padEnd(22)} ${sheet.title}`));
         continue;
       }
-      const ref = { id: child.id, name: child.name, age: child.age };
+      const ref = { id: child.id, name: child.name, age: child.age, reads: child.reads };
       const sheetsDoc = htmlDocument(`${child.name} worksheets`, packet.sheets.map(({ sheet, date }) => renderSheet(ref, sheet, date)), config.output.paper);
       await renderer!.render(sheetsDoc, `${base}.pdf`, config.output.paper);
       log.info(`  → ${base}.pdf`);

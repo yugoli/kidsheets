@@ -242,3 +242,21 @@ describe("layout", () => {
     expect(htmlDocument("x<y>", [], "a4")).toContain("size: A4");
   });
 });
+
+describe("redo", () => {
+  it("rewinds each level to its lowest sheet number for the given records", async () => {
+    const { rewindForRedo } = await import("../src/progress/store.js");
+    let p = bumpCounter(bumpCounter(bumpCounter(EMPTY_PROGRESS, "sam", "math", "M-ADD10"), "sam", "math", "M-ADD10"), "sam", "math", "M-ADD10");
+    const rec = (code: string): SheetRecord => ({ ...record, childId: "sam", code });
+    p = rewindForRedo(p, [rec("M-ADD10 · 003"), rec("M-ADD10-THINK · 002"), rec("M-ADD10 · 002")]);
+    expect(counterFor(p, "sam", "math", "M-ADD10")).toBe(1);
+  });
+});
+
+describe("layout for pre-readers", () => {
+  it("marks instructions as read by a grown-up", () => {
+    const sheet = { code: "X · 001", subject: "math" as const, title: "T", instructions: "Trace.", body: "", answers: [] };
+    expect(String(renderSheet({ id: "lily", name: "Lily", age: 4, reads: false }, sheet, "2026-11-27"))).toContain("Grown-up reads");
+    expect(String(renderSheet({ id: "sam", name: "Sam", age: 6 }, sheet, "2026-11-27"))).not.toContain("Grown-up reads");
+  });
+});

@@ -56,7 +56,7 @@ export async function buildPacket(opts: {
       for (let n = 0; n < settings.sheetsPerDay; n++) {
         const sheetIndex = counterFor(progress, child.id, subject, level.id);
         const ctx: GenContext = {
-          child: { id: child.id, name: child.name, age: child.age },
+          child: { id: child.id, name: child.name, age: child.age, reads: child.reads },
           level,
           difficulty: settings.difficulty,
           style: settings.style,

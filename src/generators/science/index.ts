@@ -25,9 +25,39 @@ async function chooseTopic(ctx: GenContext): Promise<ScienceTopic> {
   }
 }
 
+/** First emoji/word of a category label, e.g. "👀 see" → "👀". */
+function categoryIcon(category: string): string {
+  return category.trim().split(/\s+/)[0] ?? category;
+}
+
+/** Picture-only version for children who can't read yet: circle an icon, draw, talk. */
+function preReaderSheet(ctx: GenContext, t: ScienceTopic): Sheet {
+  const icons = t.sort.categories.map(categoryIcon);
+  const cells = t.sort.items.map(
+    ([emoji]) => html`<div class="prob sort-item"><span class="big-emoji">${emoji}</span><div class="pick-row">${icons.map((i) => html`<span class="pick">${i}</span>`)}</div></div>`,
+  );
+  const body = html`<div class="big-idea"><b>🔊 Big idea:</b> ${t.bigIdea}</div>
+    <h3 class="sub">${icons.join(" or ")}? <span class="hint">Circle one picture under each.</span></h3>
+    ${grid(t.sort.items.length > 6 ? 4 : 3, cells)}
+    <div class="experiment"><b>🔬 Try it together: ${t.experiment.title}</b><ol>${t.experiment.steps.map((s) => html`<li>${s}</li>`)}</ol></div>
+    ${drawBox(`✏️ ${t.draw}`, 2.1)}`;
+  return {
+    code: sheetCode(ctx),
+    subject: "science",
+    title: t.title,
+    instructions: `${t.sort.prompt} Circle the right picture for each one. (${t.sort.categories.join(" / ")})`,
+    body: String(body),
+    answers: t.sort.items.map(([, label, cat]) => `${label}: ${t.sort.categories[cat]}`),
+    scoreTotal: t.sort.items.length,
+    parentNote: `Name each picture with them first. Ask aloud: ${[...t.questions.map((q) => `${q.q} → ${q.a}`), t.predict.q].join(" · ")}`,
+    targetMinutes: ctx.level.targetMinutes,
+  };
+}
+
 const topicSheet: Generator = async (ctx): Promise<readonly Sheet[]> => {
   const d = ctx.difficulty;
   const t = await chooseTopic(ctx);
+  if (ctx.child.reads === false) return [preReaderSheet(ctx, t)];
   const [c0, c1] = t.sort.categories;
   const sortCells = t.sort.items.map(
     ([emoji, label]) =>

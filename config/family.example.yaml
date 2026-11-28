@@ -5,6 +5,7 @@
 #   difficulty:  1-10, you tune it                  (range, problem count, tracing vs writing)
 #   style:       kumon | rsm | mixed                (math: drills, reasoning, or both)
 #   sheetsPerDay: 1-10                              (default 1)
+# Child option: reads: false  → picture-only science/philosophy, "Grown-up reads" markers
 
 children:
   - id: older            # lowercase id used on sheets and in commands
@@ -21,6 +22,7 @@ children:
   - id: younger
     name: Little Sister
     age: 4
+    reads: false         # pre-reader: picture-only sheets, grown-up reads aloud
     subjects:
       math:       { level: M-DIGITS,   difficulty: 3, style: kumon }    # digits
       reading:    { level: R-UPPER,    difficulty: 3 }                  # alphabet

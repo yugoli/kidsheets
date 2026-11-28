@@ -138,6 +138,17 @@ src/cli.ts                    init · generate · record · status · advance ·
 - **Gemini for images** (your choice). Claude stays as the text and vision model.
 - **Photo review uses a structured, schema-checked output from Claude (`claude-opus-5-5`):** the feedback is saved as data and steers the next sheets. It never rewrites your config unless you pass `--apply`.
 
+## Changelog
+
+- **2026-11-27, feedback round 1**
+  - 6-year-old's math moved up to M-ADDSUB20 at difficulty 7.
+  - New `reads: false` setting for children who can't read yet:
+    - picture-pick science (circle 👀 / 👂)
+    - philosophy uses faces and drawing instead of a written poll
+    - "🔊 Grown-up reads" marker on every sheet
+    - questions moved into the grown-up note
+  - New `generate --redo`: regenerates a day's sheets with the same sheet numbers.
+
 ## Your next steps
 
 1. Add your Anthropic key to `.env` yourself (choose "your own machine" when you create it): `echo 'ANTHROPIC_API_KEY=sk-ant-...' >> .env`

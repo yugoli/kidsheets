@@ -139,6 +139,12 @@ h3.sub, .sec h3 { font-size: 13pt; margin: 10px 0 4px; color: var(--accent); }
 .poll td, .poll th { border-bottom:1px dotted #ccc; padding: 6px 4px; text-align:center; }
 .poll td:first-child { text-align:left; }
 
+/* Pre-reader picks */
+.pick-row { display:flex; justify-content:center; gap: 14px; margin-top: 4px; }
+.pick { font-size: 22pt; border: 1.6px dashed var(--line); border-radius: 50%; padding: 2px 6px; }
+.faces { display:flex; justify-content:space-around; margin: 6px 0 10px; }
+.face { font-size: 44pt; }
+
 /* Coloring */
 .mz-key { display:flex; flex-wrap: wrap; gap: 10px 18px; margin: 4px 0 10px; font-size: 13pt; }
 .swatch { display:inline-block; width: 18px; height: 18px; border-radius: 4px; border:1px solid #555; vertical-align: middle; margin-right: 4px; }

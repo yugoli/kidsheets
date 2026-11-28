@@ -83,3 +83,24 @@ describe("philosophy", () => {
     expect(warnings[0]).toMatch(/offline/);
   });
 });
+
+describe("pre-readers (reads: false)", () => {
+  const preReader = (subject: "science" | "philosophy", level: string) => {
+    const ctx = makeCtx(subject, level, { difficulty: 8, age: 4 });
+    return { ...ctx, child: { ...ctx.child, reads: false } };
+  };
+  it("science becomes picture-pick with questions moved to the grown-up note", async () => {
+    const [s] = await scienceGenerators["science.topic"]!(preReader("science", "S-SENSES"));
+    expect(s!.body).toContain("pick-row");
+    expect(s!.body).not.toContain("class=\"questions\"");
+    expect(s!.body).not.toContain("Predict");
+    expect(s!.parentNote).toMatch(/Ask aloud/);
+  });
+  it("philosophy drops the written poll for faces + drawing", async () => {
+    const [s] = await philosophyGenerators["philosophy.theme"]!(preReader("philosophy", "P-FEELINGS"));
+    expect(s!.body).toContain("faces");
+    expect(s!.body).not.toContain("poll");
+    expect(s!.body).not.toContain("I think");
+    expect(s!.parentNote).toMatch(/thumbs up/);
+  });
+});

@@ -47,7 +47,8 @@ program
   .option("--subjects <list>", "comma list, e.g. math,chinese")
   .option("--html", "also save the HTML")
   .option("--dry-run", "list sheets without writing anything")
-  .action((o) => runGenerate({ config: g().config, dataDir: g().data, child: o.child, days: Number(o.days), start: o.start, subjects: o.subjects, html: o.html, dryRun: o.dryRun }));
+  .option("--redo", "regenerate sheets already made for these dates (keeps sheet numbers)")
+  .action((o) => runGenerate({ config: g().config, dataDir: g().data, child: o.child, days: Number(o.days), start: o.start, subjects: o.subjects, html: o.html, dryRun: o.dryRun, redo: o.redo }));
 
 program
   .command("review <child> <photos...>")

@@ -20,6 +20,8 @@ export const Child = z.object({
   id: z.string().regex(/^[a-z0-9-]{1,32}$/, "id must be lowercase letters, digits or dashes"),
   name: z.string().trim().min(1).max(40),
   age: z.number().int().min(2).max(14),
+  /** false = pre-reader: sheets avoid text the child must read; a grown-up reads aloud. */
+  reads: z.boolean().default(true),
   subjects: z.partialRecord(SubjectId, SubjectSettings),
 });
 export type Child = z.infer<typeof Child>;
@@ -66,4 +68,6 @@ export interface ChildRef {
   readonly id: string;
   readonly name: string;
   readonly age: number;
+  /** Defaults to true when omitted. */
+  readonly reads?: boolean;
 }

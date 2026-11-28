@@ -24,9 +24,30 @@ async function chooseStory(ctx: GenContext): Promise<PhilosophyStory> {
   }
 }
 
+/** Talk-and-draw version for children who can't read yet. */
+function preReaderSheet(ctx: GenContext, s: PhilosophyStory): Sheet {
+  const faces = ["😀", "😐", "😢", "😠", "😮"];
+  const body = html`<div class="story"><span class="story-emoji">${s.emoji}</span><div><h2>🔊 ${s.title}</h2><p>${s.story}</p></div></div>
+    <div class="big-question">🤔 ${s.bigQuestion}</div>
+    <h3 class="sub">How does the story make you feel? <span class="hint">Circle a face.</span></h3>
+    <div class="faces">${faces.map((f) => html`<span class="face">${f}</span>`)}</div>
+    ${drawBox(`✏️ ${s.draw}`, 3.6)}`;
+  return {
+    code: sheetCode(ctx),
+    subject: "philosophy",
+    title: `Big questions: ${ctx.level.title}`,
+    instructions: "Listen to the story. Circle a face, then draw your answer. Tell a grown-up WHY.",
+    body: String(body),
+    answers: [`Talk-about questions: ${s.questions.join(" · ")}`],
+    parentNote: `Read the story twice. Ask: ${s.questions.join(" · ")} Then thumbs up / down: ${s.poll.join(" · ")} Write their words next to the drawing.`,
+    targetMinutes: ctx.level.targetMinutes,
+  };
+}
+
 const themeSheet: Generator = async (ctx): Promise<readonly Sheet[]> => {
   const d = ctx.difficulty;
   const s = await chooseStory(ctx);
+  if (ctx.child.reads === false) return [preReaderSheet(ctx, s)];
   const writes = d >= 5;
   const body = html`<div class="story"><span class="story-emoji">${s.emoji}</span><div><h2>${s.title}</h2><p>${s.story}</p></div></div>
     <div class="big-question">🤔 ${s.bigQuestion}</div>

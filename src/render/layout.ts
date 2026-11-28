@@ -27,7 +27,7 @@ export function renderSheet(child: ChildRef, sheet: Sheet, date: string): RawHtm
   return html`<section class="sheet">
     ${sheetHeader(child, sheet, date)}
     <h1>${sheet.title}</h1>
-    <div class="instructions">${sheet.instructions}</div>
+    <div class="instructions">${child.reads === false ? html`<b>🔊 Grown-up reads:</b> ` : ""}${sheet.instructions}</div>
     ${raw(sheet.body)}
     ${sheet.parentNote ? html`<div class="parent-note">For grown-ups: ${sheet.parentNote}</div>` : ""}
   </section>`;
