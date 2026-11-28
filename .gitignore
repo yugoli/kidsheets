@@ -12,3 +12,4 @@ assets/coloring/*
 .env.*
 !.env.example
 .DS_Store
+HANDOFF.md
