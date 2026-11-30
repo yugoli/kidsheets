@@ -8,11 +8,27 @@ export type SubjectId = z.infer<typeof SubjectId>;
 export const Style = z.enum(["kumon", "rsm", "mixed"]);
 export type Style = z.infer<typeof Style>;
 
+const HAN = /\p{Script=Han}/u;
+
+/** Unique Chinese characters in reading order; spaces, commas and other separators are ignored. */
+export function hanChars(text: string | undefined): string[] {
+  return [...new Set([...(text ?? "")].filter((c) => HAN.test(c)))];
+}
+
+/** A run of Chinese characters, e.g. a school's character list. Separators are allowed; anything else is a typo. */
+const CharList = z
+  .string()
+  .refine((s) => [...s].every((c) => HAN.test(c) || /[\s,，、;；·]/u.test(c)), "should contain only Chinese characters (spaces/commas allowed)");
+
 export const SubjectSettings = z.object({
   level: z.string().min(1),
   difficulty: z.number().int().min(1, "difficulty must be 1-10").max(10, "difficulty must be 1-10"),
   style: Style.default("mixed"),
   sheetsPerDay: z.number().int().min(1).max(10).default(1),
+  /** Chinese: characters the child can already read (e.g. from school). Word, sentence and story sheets stay inside this set. */
+  known: CharList.optional(),
+  /** Chinese: characters to learn next, in order (e.g. the rest of the school list). Two or three are taught per sheet. */
+  learning: CharList.optional(),
 });
 export type SubjectSettings = z.infer<typeof SubjectSettings>;
 

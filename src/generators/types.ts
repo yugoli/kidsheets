@@ -42,6 +42,10 @@ export interface GenContext {
    * math "7+5" / "12-4" / "kind:balance", reading letters ("b") or words ("said"), chinese characters ("我").
    */
   readonly focus: readonly string[];
+  /** Chinese: characters the child already reads, from the subject's `known` setting (empty = not set). */
+  readonly known?: readonly string[];
+  /** Chinese: characters to learn next, in order, from the subject's `learning` setting. */
+  readonly learning?: readonly string[];
 }
 
 export type Generator = (ctx: GenContext) => Promise<readonly Sheet[]>;

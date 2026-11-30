@@ -37,7 +37,7 @@ export function stepOf(subject: SubjectId, levelId: string): number {
   return i + 1;
 }
 
-const SUFFIX_LETTER: Readonly<Record<string, string>> = { THINK: "T", PAGE: "P" };
+const SUFFIX_LETTER: Readonly<Record<string, string>> = { THINK: "T", PAGE: "P", READ: "R", SPLIT: "S" };
 
 /** "M-ADDSUB20-THINK · 001" (math) → "M09-001T". Falls back to the raw code if unparseable. */
 export function binderNumber(subject: SubjectId, code: string): string {

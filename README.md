@@ -43,7 +43,7 @@ GEMINI_API_KEY=...      # Gemini coloring pages (image models need billing enabl
 | `schedule install` / `schedule uninstall` | macOS background jobs: grade when photos arrive, and email the report every Sunday at 6pm |
 | `grade-fix <child> <M06-003> [--right 2,3] [--wrong 5] [--score 18/20] [--drop-focus "7+5"] [--note ...]` | Correct Claude's grade. With no options it lists the graded items with numbers |
 | `usage [--days 30] [--json]` | Claude API cost, the models that actually answered, speed and reliability, from the call log |
-| `binder [child]` | Print a binder cover, a divider for each section (curriculum steps, with Started and Mastered columns) and progress logs |
+| `binder [child]` | Print a binder cover and a divider for each section (curriculum steps, with Started and Mastered columns) |
 
 Run with `npm run dev -- <command>`, or `npm run build` and then `node dist/cli.js <command>`.
 
@@ -51,9 +51,9 @@ Run with `npm run dev -- <command>`, or `npm run build` and then `node dist/cli.
 
 Every sheet carries a colored tab with its **binder number**, built from where it sits in the curriculum:
 
-`M09-001` = **M**ath section · step **09** on the math ladder (add and subtract within 20) · sheet **001** at that step. A suffix marks companion sheets: `T` for the reasoning sheet, `P` for a coloring page.
+`M09-001` = **M**ath section · step **09** on the math ladder (add and subtract within 20) · sheet **001** at that step. A suffix marks companion sheets: `T` for the reasoning sheet, `S` for the break-it-apart sheet, `R` for a Chinese reading page, `P` for a coloring page.
 
-Sections: ① Math `M` · ② Reading `R` · ③ Chinese `C` · ④ Science `S` · ⑤ Philosophy `P` · ⑥ Coloring `K`. Numbers sort correctly as text, and since ladders only grow, a number never changes once printed. Pages have a wider left margin for hole punching. Run `binder` to print the cover, the section dividers and the progress logs. The logs list every sheet printed so far, with blank columns for date, score and time.
+Sections: ① Math `M` · ② Reading `R` · ③ Chinese `C` · ④ Science `S` · ⑤ Philosophy `P` · ⑥ Coloring `K`. Numbers sort correctly as text, and since ladders only grow, a number never changes once printed. Pages have a wider left margin for hole punching. Run `binder` to print the cover and the section dividers.
 
 Use `generate --redo` to rebuild a day's sheets with the same numbers, for example after changing a level.
 
@@ -77,6 +77,8 @@ The **level** is *what* is being learned (e.g. `M-ADD10`, adding within 10). The
 - **Science and philosophy:** pictures only at the low end, written answers from 4–5, and predictions or "I think… because…" at the high end.
 
 **Style** (math): `kumon` gives timed drills only, `rsm` gives reasoning only, and `mixed` gives one drill sheet and one reasoning sheet each day.
+
+**Break it apart** (math, every style, from `M-ADDSUB20` on): one extra sheet a day that splits numbers into easy pieces, with a worked example on top. Each problem has a number-bond picture (branches down to circles the child fills in; the two ones digits join into their sum, which splits into a ten and the rest) next to the equation lines. `47 + 57 = 40 + 50 + 7 + 7 = 40 + 50 + 10 + 4 = 104`, `8 + 7 = 8 + 2 + 5 = 10 + 5`, `15 − 7 = 15 − 5 − 2 = 10 − 2`, `64 − 27 = 64 − 20 − 7 = 44 − 7 = 40 − 3`. Within 20 it starts with making ten; two-digit splits come in at difficulty 6–7, subtraction with regrouping at the two-digit step. Missed facts like `12-9` come back here too.
 
 Moving up: `status` suggests **advance** after 3 sheets in a row at 90% or better, within the target time when you recorded one. It suggests **easier** after 2 sheets under 60%.
 
@@ -138,10 +140,26 @@ Every Claude call (identify, grade, weekly insights, reading passages) is append
 |---|---|
 | Math | digits → counting → number order → more/less → add within 5 and 10 → subtract within 10 → number bonds → add/subtract within 20 → two-digit → equal groups |
 | Reading | capital letters → lowercase → matching → first sounds → three-letter words → sight words (Dolch) → sentences → stories with comprehension questions |
-| Chinese | basic strokes → numbers → nature → body → family → animals → positions/colors → actions (田字格, stroke order, pinyin) |
+| Chinese | basic strokes → numbers → nature → body → family → animals → positions/colors → actions (田字格, stroke order, pinyin) → **words & sentences** → **short stories** |
 | Science | senses, living things, animals, plants, weather, body, water, forces, life cycles, space |
 | Philosophy | feelings, friendship, fairness, honesty, sameness, real vs. pretend, animal minds, rules |
 | Coloring | color by number, by letter, or by math answer (pixel mosaics), plus theme pages (Gemini, your `assets/coloring/` folder, or outline letters) |
+
+### Chinese from a school character list
+
+If your child is in an immersion program, copy the class character lists into the child's `chinese` settings and use the top two levels:
+
+```yaml
+chinese:
+  level: C-WORDS        # or C-READ for stories
+  difficulty: 6
+  known: 一二三十人口个大小 …      # characters your child can read
+  learning: 如果但从到请问 …       # the next ones, in class order
+```
+
+- **C-WORDS** prints two pages. The first (`C09-001`) teaches the next 2–3 characters from `learning`, with stroke order and 组词 boxes. The second (`C09-001R`) has fill-in-the-missing-character words and sentences to read. Every word and sentence uses only `known` characters plus the ones already taught. Claude writes fresh items; anything with a character outside the list is dropped, and built-in items fill the gaps.
+- **C-READ** is a short story with questions in Chinese. At most 3 unlisted characters are allowed, and each gets pinyin printed above it.
+- Without `known`, both levels assume the characters from the earlier ladder levels.
 
 Ladders live in `src/curriculum/ladders.ts` and only ever grow: add new levels at the end, and existing progress keeps working.
 

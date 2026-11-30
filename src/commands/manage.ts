@@ -108,20 +108,19 @@ export async function runStatus(opts: { config: string; dataDir: string }, child
   }
 }
 
-/** Cover page, section dividers (curriculum steps) and progress logs for each child's binder. */
-export async function runBinder(opts: { config: string; dataDir: string }, childId?: string): Promise<string[]> {
+/** Cover page and section dividers (curriculum steps) for each child's binder. */
+export async function runBinder(opts: { config: string }, childId?: string): Promise<string[]> {
   const config = await loadFamilyConfig(opts.config);
   const children = config.children.filter((c) => !childId || c.id === childId);
   if (children.length === 0) throw new Error(`No child "${childId}"`);
-  const store = createProgressStore(opts.dataDir);
   const renderer = await createPdfRenderer();
   const written: string[] = [];
   try {
     for (const child of children) {
-      const pages = binderPages(child, await store.listSheets(child.id));
+      const pages = binderPages(child);
       const path = join(config.output.dir, child.id, "binder-setup.pdf");
       await renderer.render(htmlDocument(`${child.name} binder`, pages, config.output.paper, config.output.printer), path, config.output.paper);
-      log.info(`${child.name}: cover + ${pages.length - 1} divider/log pages → ${path}`);
+      log.info(`${child.name}: cover + ${pages.length - 1} dividers → ${path}`);
       written.push(path);
     }
   } finally {

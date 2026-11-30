@@ -6,6 +6,28 @@ import { BW_CSS, BW_FONT_LINK, CSS, FONT_LINK } from "./styles.js";
 export type Paper = "letter" | "a4";
 export type Printer = "bw" | "color";
 
+/** Page margins in inches; the wider left margin leaves room for hole punching. */
+const MARGIN_IN = { top: 0.45, right: 0.45, bottom: 0.45, left: 0.75 } as const;
+const PAPER_IN: Readonly<Record<Paper, { readonly w: number; readonly h: number }>> = {
+  letter: { w: 8.5, h: 11 },
+  a4: { w: 8.27, h: 11.69 },
+};
+const CSS_PX_PER_IN = 96;
+
+/** Printable area inside the margins, in CSS px. */
+export function printableArea(paper: Paper): { readonly widthPx: number; readonly heightPx: number } {
+  const { w, h } = PAPER_IN[paper];
+  return { widthPx: (w - MARGIN_IN.left - MARGIN_IN.right) * CSS_PX_PER_IN, heightPx: (h - MARGIN_IN.top - MARGIN_IN.bottom) * CSS_PX_PER_IN };
+}
+
+/** Smallest zoom used to squeeze a long sheet onto one page; below this text gets too small. */
+export const MIN_FIT_SCALE = 0.6;
+
+/** Zoom that makes a sheet of `heightPx` fit within `limitPx` (1 when it already fits). */
+export function fitScale(heightPx: number, limitPx: number): number {
+  return heightPx <= limitPx ? 1 : Math.max(MIN_FIT_SCALE, limitPx / heightPx);
+}
+
 const SUBJECT_ICON: Readonly<Record<string, string>> = {
   math: "🔢",
   reading: "📖",
@@ -53,5 +75,5 @@ export function renderAnswerKey(child: ChildRef, sheets: readonly { sheet: Sheet
 export function htmlDocument(title: string, pages: RawHtml | readonly RawHtml[], paper: Paper = "letter", printer: Printer = "bw"): string {
   const size = paper === "a4" ? "A4" : "Letter";
   const bw = printer === "bw";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title.replace(/[<>&"]/g, "")}</title>${FONT_LINK}${bw ? BW_FONT_LINK : ""}<style>@page { size: ${size}; margin: 0.45in 0.45in 0.45in 0.75in; }${CSS}${bw ? BW_CSS : ""}</style></head><body class="${printer}">${String(html`${pages}`)}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title.replace(/[<>&"]/g, "")}</title>${FONT_LINK}${bw ? BW_FONT_LINK : ""}<style>@page { size: ${size}; margin: ${MARGIN_IN.top}in ${MARGIN_IN.right}in ${MARGIN_IN.bottom}in ${MARGIN_IN.left}in; }${CSS}${bw ? BW_CSS : ""}</style></head><body class="${printer}">${String(html`${pages}`)}</body></html>`;
 }

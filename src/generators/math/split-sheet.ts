@@ -1,0 +1,74 @@
+import { html, type RawHtml } from "../../core/html.js";
+import type { Sheet } from "../../core/schema.js";
+import { sheetCode, type GenContext } from "../types.js";
+import { bondHeightIn, bondSvg } from "./split-svg.js";
+import { hardestKind, lineText, makeProblem, splitProblems, type Line, type SplitProblem } from "./split.js";
+
+/** Worked examples, one per kind, shown filled in at the top of the sheet. */
+const EXAMPLES = {
+  "make-ten": [9, "+", 6],
+  teen: [14, "+", 3],
+  "sub-ten": [13, "−", 6],
+  tens: [36, "+", 21],
+  "tens-sub": [57, "−", 24],
+  "tens-carry": [38, "+", 45],
+  "tens-borrow": [52, "−", 18],
+} as const;
+
+/** Below this difficulty the first circle is filled in as a hint. */
+const HINT_BELOW = 6;
+
+/** Printed layout, in CSS px (96/in), measured from rendered sheets. */
+const PX_PER_IN = 96;
+const ROW_PAD_PX = 8;
+const LINES_BASE_PX = 21;
+const LINE_PX = 31;
+const EXAMPLE_FRAME_PX = 6;
+/** Room for the example plus problems so the sheet stays on one page (one photo per sheet). */
+export const SPLIT_BUDGET_PX = 708;
+
+/** Estimated printed height of one problem row: the taller of picture and equation lines. */
+export function rowHeightPx(p: SplitProblem): number {
+  return Math.max(bondHeightIn(p.diagram) * PX_PER_IN + ROW_PAD_PX, LINES_BASE_PX + LINE_PX * p.lines.length);
+}
+
+/** Drop the easiest problems until the example and problems fit (keeping at least two). */
+export function fitToPage(example: SplitProblem, problems: readonly SplitProblem[]): SplitProblem[] {
+  const total = (ps: readonly SplitProblem[]) => rowHeightPx(example) + EXAMPLE_FRAME_PX + ps.reduce((sum, p) => sum + rowHeightPx(p), 0);
+  let kept = [...problems];
+  while (kept.length > 2 && total(kept) > SPLIT_BUDGET_PX) kept = kept.slice(1);
+  return kept;
+}
+
+function lineHtml(line: Line, show: (i: number) => boolean): RawHtml {
+  const cells = line.map((t, i) => (typeof t === "number" ? (show(i) ? html`<span class="split-num">${t}</span>` : html`<span class="split-box"></span>`) : html`<span class="split-op">${t}</span>`));
+  return html`<div class="split-line"><span class="split-op">=</span>${cells}</div>`;
+}
+
+function problemHtml(p: SplitProblem, label: RawHtml, filled: boolean, hint: boolean): RawHtml {
+  const svg = bondSvg(p, (slot) => filled || (hint && slot === 0));
+  const lines = p.lines.map((l) => lineHtml(l, () => filled));
+  return html`<div class="prob split"><div class="split-label">${label}</div><div class="split-pic">${svg}</div><div class="split-lines">${lines}</div></div>`;
+}
+
+const chainText = (p: SplitProblem) => [`${p.a} ${p.op} ${p.b}`, ...p.lines.map(lineText)].join(" = ");
+
+export function splitSheet(ctx: GenContext): Sheet {
+  const d = ctx.difficulty;
+  const [ea, eop, eb] = EXAMPLES[hardestKind(ctx.level.id, d)];
+  const example = makeProblem(ea, eop, eb)!;
+  const problems = fitToPage(example, splitProblems({ levelId: ctx.level.id, difficulty: d, rng: ctx.rng, focus: ctx.focus }));
+  const items = problems.map((p, i) => problemHtml(p, html`<span class="pnum">(${i + 1})</span>`, false, d < HINT_BELOW));
+  const body = html`<div class="split-example">${problemHtml(example, html`<b>Example</b>`, true, false)}</div>${items}`;
+  return {
+    code: sheetCode(ctx, "-SPLIT"),
+    subject: "math",
+    title: "Break it apart",
+    instructions: "Fill in the circles to split each number into easy parts. Then write the parts in the boxes and add them up. Make a ten when you can!",
+    body: String(body),
+    answers: problems.map((p, i) => `(${i + 1}) ${chainText(p)}`),
+    scoreTotal: problems.length,
+    parentNote: "Have your child say each step out loud: “40 and 50 is 90, 7 and 7 is 14, that's 10 and 4.” Point to the branches as you go. The circles and middle lines matter more than the last box.",
+    targetMinutes: 10,
+  };
+}

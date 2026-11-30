@@ -15,6 +15,8 @@ export function makeCtx(
     siblings?: GenContext["siblings"];
     warnings?: string[];
     focus?: string[];
+    known?: string[];
+    learning?: string[];
   } = {},
 ): GenContext {
   return {
@@ -28,5 +30,7 @@ export function makeCtx(
     siblings: opts.siblings ?? {},
     warn: (m) => opts.warnings?.push(m),
     focus: opts.focus ?? [],
+    known: opts.known,
+    learning: opts.learning,
   };
 }

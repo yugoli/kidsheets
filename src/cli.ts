@@ -120,9 +120,9 @@ schedule.command("uninstall").description("remove the background jobs").action((
 
 program
   .command("binder [child]")
-  .description("print binder cover, section dividers (curriculum steps) and progress logs")
+  .description("print binder cover and section dividers (curriculum steps)")
   .action(async (child) => {
-    await runBinder({ config: g().config, dataDir: g().data }, child);
+    await runBinder({ config: g().config }, child);
   });
 
 program

@@ -15,7 +15,7 @@ describe("chinese data", () => {
     expect(missing).toEqual([]);
   });
   it("every chinese level points at an existing set", () => {
-    for (const l of levelsFor("chinese")) expect(CHAR_SETS[String(l.params?.set)], l.id).toBeDefined();
+    for (const l of levelsFor("chinese").filter((l) => l.generator === "chinese.hanzi")) expect(CHAR_SETS[String(l.params?.set)], l.id).toBeDefined();
   });
   it("gives pinyin with tone marks", () => {
     expect(pinyinOf("山")).toBe("shān");
@@ -41,7 +41,7 @@ describe("stroke rendering", () => {
 
 describe("chinese generator", () => {
   it("renders every level at low and high difficulty", async () => {
-    for (const l of levelsFor("chinese")) {
+    for (const l of levelsFor("chinese").filter((l) => l.generator === "chinese.hanzi")) {
       for (const d of [1, 10]) {
         const sheets = await chineseGenerators["chinese.hanzi"]!(makeCtx("chinese", l.id, { difficulty: d }));
         expect(sheets[0]!.body).toContain("tzg");

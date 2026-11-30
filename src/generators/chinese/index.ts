@@ -1,16 +1,15 @@
-import { pinyin } from "pinyin-pro";
 import { scale } from "../../core/difficulty.js";
 import { html } from "../../core/html.js";
 import type { Sheet } from "../../core/schema.js";
 import { sheetCode, type GenContext, type Generator } from "../types.js";
 import { CHAR_SETS, PHRASES, type CharEntry } from "./charsets.js";
+import { pinyinOf } from "./pinyin.js";
+import { storySheet, wordsSheet } from "./school.js";
 import { hanziCell, strokeOrderStrip, strokesFor } from "./strokes.js";
 
-const CELLS_PER_ROW = 8;
+export { pinyinOf };
 
-export function pinyinOf(text: string): string {
-  return pinyin(text, { toneType: "symbol" });
-}
+const CELLS_PER_ROW = 8;
 
 function charBlock(entry: CharEntry, traces: number, showStrokes: boolean) {
   const [char, meaning, emoji] = entry;
@@ -84,4 +83,6 @@ const hanziSheet: Generator = async (ctx: GenContext): Promise<readonly Sheet[]>
 
 export const chineseGenerators: Readonly<Record<string, Generator>> = {
   "chinese.hanzi": hanziSheet,
+  "chinese.words": wordsSheet,
+  "chinese.story": storySheet,
 };

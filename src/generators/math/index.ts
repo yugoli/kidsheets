@@ -4,6 +4,8 @@ import { choiceRow, emojiGroup, workBox } from "../../render/components.js";
 import { sheetCode, type GenContext, type Generator } from "../types.js";
 import { arithSheet, bondsSheet, compareSheet, countSheet, digitsSheet, groupsSheet, sequenceSheet, twoDigitSheet } from "./drills.js";
 import { reasoningProblems } from "./reasoning.js";
+import { splitSheet } from "./split-sheet.js";
+import { splitApplies } from "./split.js";
 
 /** Number range for reasoning problems at each math level. */
 const REASONING_MAX: Readonly<Record<string, number>> = {
@@ -48,13 +50,17 @@ export function reasoningSheet(ctx: GenContext): Sheet {
 
 type Drill = (ctx: GenContext) => Sheet;
 
-/** Wrap a drill so the child's style decides drill / reasoning / both. */
+/**
+ * Wrap a drill so the child's style decides drill / reasoning / both. From adding within 20
+ * on, every style also gets a "Break it apart" sheet (split into tens and ones, make a ten).
+ */
 const withStyle =
   (drill: Drill): Generator =>
   async (ctx) => {
-    if (ctx.style === "kumon") return [drill(ctx)];
-    if (ctx.style === "rsm") return [reasoningSheet(ctx)];
-    return [drill(ctx), reasoningSheet(ctx)];
+    const split = splitApplies(ctx.level.id) ? [splitSheet(ctx)] : [];
+    if (ctx.style === "kumon") return [drill(ctx), ...split];
+    if (ctx.style === "rsm") return [...split, reasoningSheet(ctx)];
+    return [drill(ctx), ...split, reasoningSheet(ctx)];
   };
 
 export const mathGenerators: Readonly<Record<string, Generator>> = {

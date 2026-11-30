@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { chromium, type Browser } from "playwright";
-import type { Paper } from "./layout.js";
+import { chromium, type Browser, type Page } from "playwright";
+import { fitScale, printableArea, type Paper } from "./layout.js";
 
 /** Renders HTML documents to PDF with headless Chromium. Reuse one renderer per run. */
 export interface PdfRenderer {
@@ -11,6 +11,23 @@ export interface PdfRenderer {
 }
 
 const FONT_WAIT_MS = 8_000;
+/** Headroom under the printable height: print layout runs a little taller than screen layout. */
+const FIT_SAFETY_PX = 40;
+
+/**
+ * Each sheet is graded from one photo, so it must print on one page. Lay the page out at
+ * print width and zoom down any sheet that runs too long (AI-written text varies in length).
+ */
+async function fitSheetsToPage(page: Page, paper: Paper): Promise<void> {
+  const area = printableArea(paper);
+  const limit = area.heightPx - FIT_SAFETY_PX;
+  await page.emulateMedia({ media: "print" });
+  await page.setViewportSize({ width: Math.floor(area.widthPx), height: Math.floor(area.heightPx) });
+  const heights = await page.$$eval(".sheet", (els) => els.map((e) => (e as HTMLElement).scrollHeight));
+  const zooms = heights.map((h) => fitScale(h, limit));
+  if (zooms.every((z) => z === 1)) return;
+  await page.$$eval(".sheet", (els, zs) => els.forEach((e, i) => zs[i]! < 1 && ((e as HTMLElement).style.zoom = String(zs[i]))), zooms);
+}
 
 export async function createPdfRenderer(): Promise<PdfRenderer> {
   let browser: Browser;
@@ -32,6 +49,7 @@ export async function createPdfRenderer(): Promise<PdfRenderer> {
     async render(htmlDoc, outPath, paper) {
       const page = await load(htmlDoc);
       try {
+        await fitSheetsToPage(page, paper);
         await mkdir(dirname(outPath), { recursive: true });
         const pdf = await page.pdf({ format: paper === "a4" ? "A4" : "Letter", printBackground: true, preferCSSPageSize: true });
         await writeFile(outPath, pdf);

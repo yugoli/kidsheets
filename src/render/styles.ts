@@ -33,12 +33,8 @@ h3.sub, .sec h3 { font-size: 13pt; margin: 10px 0 4px; color: var(--accent); }
 .cover-level { margin-left:auto; font-size: 11pt; color:#555; font-family: ui-monospace, Menlo, monospace; }
 .divider-band { display:flex; align-items:center; background: color-mix(in srgb, var(--tab) 14%, white); border-left: 12px solid var(--tab); padding: 10px 14px; font-size: 26pt; font-weight: 700; border-radius: 8px; margin-bottom: 10px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .divider-band.small { font-size: 14pt; padding: 6px 10px; }
-.ladder td.step, .log-table td.step { font-family: ui-monospace, Menlo, monospace; font-weight:700; white-space:nowrap; }
+.ladder td.step { font-family: ui-monospace, Menlo, monospace; font-weight:700; white-space:nowrap; }
 .ladder td.blank { width: 0.9in; border-bottom: 1px solid #999; }
-.log-table { width:100%; border-collapse: collapse; font-size: 10.5pt; }
-.log-table th, .log-table td { border: 1px solid #bbb; padding: 0 5px; height: 0.33in; text-align:left; }
-.log-table th { background:#f3f3f3; height: 0.28in; }
-.log-table td.wide { width: 2in; }
 .hdr { display:grid; grid-template-columns: 2.2fr 1.2fr 1.6fr 1fr; gap:6px; border:2px solid var(--ink); border-radius:8px; padding:6px 8px; font-size:10.5pt; }
 .hdr .f { border-bottom:1px solid var(--soft); min-height:20px; }
 .hdr .lbl { color:#555; font-size:9pt; }
@@ -97,6 +93,21 @@ h3.sub, .sec h3 { font-size: 13pt; margin: 10px 0 4px; color: var(--accent); }
 .col-math td { padding: 0 3px; text-align: right; }
 .col-ans td { border-top: 2px solid var(--ink); height: 0.45in; }
 .group-ring { display:inline-block; border:1.4px solid var(--line); border-radius:50%; padding:6px 8px; margin:2px; }
+.prob.split { display:flex; align-items:flex-start; gap: 0.15in; break-inside: avoid; padding: 3px 0 4px; border-bottom: 1px dotted #bbb; }
+.split-label { width: 0.45in; padding-top: 4px; }
+.split-pic { flex: none; }
+.split-lines { flex: 1; padding-top: 0.12in; }
+.bond-svg { display:block; width:auto; }
+.bond-n { font-weight:700; font-size:17px; text-anchor: middle; }
+.bond-c { fill: #fff; stroke: var(--ink, #000); stroke-width: 1.6; }
+.bond-t { font-weight:700; font-size:16px; text-anchor: middle; }
+.bond-l { stroke: var(--ink, #000); stroke-width: 1.4; }
+.split-line { display:flex; align-items:center; gap:5px; margin: 2px 0; font-size: 14pt; }
+.split-op { min-width: 0.15in; text-align:center; }
+.split-box { display:inline-block; width: 0.5in; height: 0.3in; border:1.6px solid var(--ink); border-radius:6px; }
+.split-num { display:inline-block; min-width: 0.5in; text-align:center; font-weight:700; }
+.split-example { border:1.4px dashed #999; border-radius:10px; padding:2px 10px; margin-bottom:4px; background:#fafafa; }
+.split-example .prob.split { border-bottom:none; }
 .reason { border:1.4px solid #e0e0e0; border-radius:10px; padding:4px 10px; margin-bottom:6px; break-inside: avoid; }
 .reason-q { font-size: 13.5pt; }
 .reason-pic { display:flex; gap:20px; margin:4px 0; }
@@ -147,6 +158,20 @@ h3.sub, .sec h3 { font-size: 13pt; margin: 10px 0 4px; color: var(--accent); }
 .hz-big { font-size: 26pt; }
 .hz-match .match-item { font-size: 24pt; }
 .hz-match .big-emoji { font-size: 24pt; }
+.hz-zuci { display:inline-flex; align-items:center; gap: 2px; margin-left: 8px; font-size: 11pt; }
+.hz-zuci .tzg { width: 0.56in; height: 0.56in; }
+.hz-gap { width: 6px; }
+.hz-bank { font-size: 12pt; margin: 2px 0 6px; }
+.hz-fill-grid { display:grid; grid-template-columns: repeat(4, 1fr); gap: 8px 10px; }
+.hz-fill { break-inside: avoid; text-align:center; }
+.hz-fill .hz-row { justify-content:center; }
+.hz-fill-py { font-size: 12pt; }
+.hz-fill-en { font-size: 9pt; color:#555; }
+.zh-sentence { display:flex; align-items:center; justify-content:space-between; gap: 10px; margin: 8px 0; font-size: 18pt; break-inside: avoid; }
+.zh-blank { letter-spacing: 0.4em; }
+.zh-passage { font-size: 18pt; line-height: 2.1; }
+.zh-q { font-size: 16pt; line-height: 1.9; }
+ruby rt { font-size: 0.5em; color:#444; }
 
 /* Science & philosophy */
 .big-idea, .big-question { background:#fff8e1; border-radius:10px; padding:8px 12px; font-size: 13.5pt; }
@@ -218,8 +243,6 @@ body { font-family: Andika, "Noto Emoji", "Chalkboard SE", "Comic Sans MS", "Ave
 .big-idea, .big-question, .experiment { background:none; border:1.6px solid #000; }
 .big-question { border-width: 2.5px; }
 .menu-table .here { background:none; outline: 2.5px solid #000; }
-.log-table th { background:none; border-bottom: 2px solid #000; }
-.log-table th, .log-table td { border-color:#666; }
 .menu-table td, .menu-table th, .poll td, .poll th { border-bottom-color:#888; }
 .prob, .sight-row, .sentence-row { border-bottom-color:#999; }
 .reason, .passage, .story, .cmp-side, .group-ring { border-color:#666; }

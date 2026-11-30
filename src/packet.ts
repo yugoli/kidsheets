@@ -1,5 +1,5 @@
 import { createRng, seedFrom } from "./core/rng.js";
-import { SUBJECTS, type Child, type FamilyConfig, type Sheet, type SubjectId } from "./core/schema.js";
+import { hanChars, SUBJECTS, type Child, type FamilyConfig, type Sheet, type SubjectId } from "./core/schema.js";
 import { getLevel } from "./curriculum/ladders.js";
 import { getGenerator } from "./generators/registry.js";
 import type { AiServices, GenContext } from "./generators/types.js";
@@ -66,6 +66,8 @@ export async function buildPacket(opts: {
           siblings,
           warn: (m) => warnings.push(`${child.id}/${subject}: ${m}`),
           focus: subjectProgress(progress, child.id, subject).focus,
+          known: hanChars(settings.known),
+          learning: hanChars(settings.learning),
         };
         const produced = await getGenerator(level.generator)(ctx);
         for (const sheet of produced) {

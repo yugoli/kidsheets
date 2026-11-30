@@ -14,7 +14,7 @@ children:
     subjects:
       math:       { level: M-ADD10,      difficulty: 5, style: mixed }   # reasoning focus
       reading:    { level: R-PASSAGE,    difficulty: 4 }
-      chinese:    { level: C-NATURE,     difficulty: 4 }
+      chinese:    { level: C-NATURE,     difficulty: 4 }   # immersion class? see README: C-WORDS with known/learning lists
       science:    { level: S-SENSES,     difficulty: 5 }
       philosophy: { level: P-FRIENDSHIP, difficulty: 5 }
       coloring:   { level: K-MATH,       difficulty: 5 }

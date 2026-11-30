@@ -62,6 +62,9 @@ const CHINESE: readonly Level[] = [
   L("chinese", "C-ANIMALS", "动物 Animals", "牛 马 羊 鸟 ...", "chinese.hanzi", 12, { set: "animals" }),
   L("chinese", "C-POSITION", "方位 Colors & places", "上 下 左 右 红 白 ...", "chinese.hanzi", 12, { set: "position" }),
   L("chinese", "C-ACTIONS", "动作 Actions", "吃 喝 看 听 ...", "chinese.hanzi", 12, { set: "actions" }),
+  // School-list levels: set `known` (and `learning`) on the child's chinese settings to match the class character list.
+  L("chinese", "C-WORDS", "词语 Words & sentences", "New characters from the learning list, fill-in words, read sentences", "chinese.words", 15),
+  L("chinese", "C-READ", "短文 Short stories", "Read a story in known characters and answer questions", "chinese.story", 15),
 ];
 
 const SCIENCE_TOPICS = [
