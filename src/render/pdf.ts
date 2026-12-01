@@ -1,7 +1,29 @@
+import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { fitScale, printableArea, type Paper } from "./layout.js";
+
+const SYSTEM_CHROME_PATHS = [
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "/Applications/Chromium.app/Contents/MacOS/Chromium",
+  "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+  "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+  "/usr/bin/chromium",
+  "/usr/bin/chromium-browser",
+  "/usr/bin/google-chrome",
+] as const;
+
+/** First available system Chrome/Chromium binary (used on older macOS where Playwright won't download Chromium). */
+export function findSystemChrome(
+  env: NodeJS.ProcessEnv = process.env,
+  candidates: readonly string[] = SYSTEM_CHROME_PATHS,
+  exists: (p: string) => boolean = existsSync,
+): string | undefined {
+  const configured = (env.CHROME_PATH || env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH)?.trim();
+  if (configured) return configured;
+  return candidates.find((p) => exists(p));
+}
 
 /** Renders HTML documents to PDF with headless Chromium. Reuse one renderer per run. */
 export interface PdfRenderer {
@@ -31,13 +53,30 @@ async function fitSheetsToPage(page: Page, paper: Paper): Promise<void> {
   await page.$$eval(".sheet", (els, zs) => els.forEach((e, i) => zs[i]! < 1 && ((e as HTMLElement).style.zoom = String(zs[i]))), zooms);
 }
 
-export async function createPdfRenderer(): Promise<PdfRenderer> {
-  let browser: Browser;
+async function launchBrowser(): Promise<Browser> {
+  const configured = (process.env.CHROME_PATH || process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH)?.trim();
+  if (configured) return chromium.launch({ executablePath: configured });
   try {
-    browser = await chromium.launch();
-  } catch (error) {
-    throw new Error(`Could not start Chromium for PDF output. Run "npx playwright install chromium". (${(error as Error).message})`);
+    return await chromium.launch();
+  } catch (primaryErr) {
+    const fallback = findSystemChrome();
+    if (fallback) {
+      try {
+        return await chromium.launch({ executablePath: fallback });
+      } catch (fallbackErr) {
+        throw new Error(
+          `Could not start Playwright Chromium (${(primaryErr as Error).message}) or system Chrome at ${fallback} (${(fallbackErr as Error).message}).`,
+        );
+      }
+    }
+    throw new Error(
+      `Could not start Chromium for PDF output. Run "npx playwright install chromium", or install Google Chrome (or set CHROME_PATH in .env) on older macOS. (${(primaryErr as Error).message})`,
+    );
   }
+}
+
+export async function createPdfRenderer(): Promise<PdfRenderer> {
+  const browser = await launchBrowser();
 
   const load = async (htmlDoc: string) => {
     const page = await browser.newPage();
