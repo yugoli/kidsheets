@@ -10,7 +10,9 @@ import { runFeedbackImport, runReview } from "./commands/review.js";
 import { runGrade } from "./commands/grade.js";
 import { runGradeFix } from "./commands/grade-fix.js";
 import { runReport } from "./commands/report.js";
+import { runPrune } from "./commands/prune.js";
 import { runScheduleInstall, runScheduleUninstall } from "./commands/schedule.js";
+import { runServe } from "./commands/serve.js";
 import { runUsage, usageLogPath } from "./commands/usage.js";
 import { setUsageLog } from "./usage/log.js";
 
@@ -113,6 +115,23 @@ program
   .option("--days <n>", "how many days back, including today", "30")
   .option("--json", "machine-readable output")
   .action((o) => runUsage({ dataDir: g().data, days: Number(o.days), json: o.json }));
+
+program
+  .command("prune")
+  .description("remove archived photos older than N days to save disk space")
+  .option("--days <n>", "delete archived photos older than this many days", "90")
+  .option("--include-unmatched", "also prune data/photos/unmatched/")
+  .option("--dry-run", "show what would be removed without deleting anything")
+  .action(async (o) => {
+    await runPrune({ dataDir: g().data, days: Number(o.days), includeUnmatched: o.includeUnmatched, dryRun: o.dryRun });
+  });
+
+program
+  .command("serve")
+  .description("start the local parent web UI (review photos, click-to-fix grades, preview sheets, edit levels)")
+  .option("-p, --port <port>", "port to listen on", "3456")
+  .option("--host <host>", "host to bind (default 127.0.0.1)", "127.0.0.1")
+  .action((o) => runServe({ config: g().config, dataDir: g().data, port: Number(o.port), host: o.host }));
 
 const schedule = program.command("schedule").description("background jobs on this Mac (launchd)");
 schedule.command("install").description("auto-grade on new photos + Sunday 6pm report email").action(() => runScheduleInstall({ config: g().config, dataDir: g().data }));

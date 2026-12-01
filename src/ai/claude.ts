@@ -4,6 +4,21 @@ import { recordUsage, type Outcome, type UsageAttempt, type UsageEntry } from ".
 import { costUsd } from "../usage/pricing.js";
 
 export const CLAUDE_MODEL = "claude-opus-5-5";
+/**
+ * Per-purpose model tiering: reserve Opus for handwriting vision grading, use Sonnet for
+ * worksheet text & weekly insights, and Haiku for simple printed-header fallback reads.
+ */
+export const CLAUDE_MODELS: Readonly<Record<string, string>> = {
+  grade: "claude-opus-5-5",
+  text: "claude-sonnet-5-5",
+  insights: "claude-sonnet-5-5",
+  identify: "claude-haiku-5-5",
+};
+
+export function modelForPurpose(purpose?: string): string {
+  return (purpose ? CLAUDE_MODELS[purpose] : undefined) ?? CLAUDE_MODEL;
+}
+
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
 /** The slice of the SDK client we use, so tests can inject a stub. */
@@ -71,6 +86,8 @@ function apiError(error: unknown): Error {
 export interface ClaudeJsonRequest<T> {
   /** Label for the usage log: identify | grade | insights | text */
   readonly purpose?: string;
+  /** Override the default model chosen for `purpose`. */
+  readonly model?: string;
   readonly system: string;
   readonly parts: readonly UserPart[];
   readonly schema: Record<string, unknown>;
@@ -94,11 +111,12 @@ export interface ClaudeJsonRequest<T> {
  */
 export async function claudeJson<T>(client: MessagesClient, req: ClaudeJsonRequest<T>): Promise<T> {
   const started = performance.now();
+  const requestedModel = req.model ?? modelForPurpose(req.purpose);
   let response: Anthropic.Beta.Messages.BetaMessage | undefined;
   const record = (outcome: Outcome, error?: string, meta: UsageEntry["meta"] = {}) =>
     recordUsage({
       purpose: req.purpose ?? "text",
-      requestedModel: CLAUDE_MODEL,
+      requestedModel,
       effort: req.effort ?? DEFAULT_EFFORT,
       images: req.parts.filter((p) => p.type === "image").length,
       latencyMs: Math.round(performance.now() - started),
@@ -114,7 +132,7 @@ export async function claudeJson<T>(client: MessagesClient, req: ClaudeJsonReque
 
   try {
     response = await client.beta.messages.create({
-      model: CLAUDE_MODEL,
+      model: requestedModel,
       max_tokens: req.maxTokens ?? 16000,
       betas: [FALLBACK_BETA],
       fallbacks: "default",

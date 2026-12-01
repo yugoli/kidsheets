@@ -55,14 +55,18 @@ export async function runGenerate(opts: GenerateOptions): Promise<void> {
       let made: SheetRecord[] = [];
       if (opts.redo) {
         const end = addDays(start, opts.days - 1);
-        made = (await store.listSheets(child.id)).filter((r) => r.date >= start && r.date <= end);
+        const subjectFilter = subjects ? new Set(subjects) : undefined;
+        made = (await store.listSheets(child.id)).filter(
+          (r) => r.date >= start && r.date <= end && (!subjectFilter || subjectFilter.has(r.subject)),
+        );
         progress = rewindForRedo(progress, made);
         if (made.length) log.info(`${child.name}: redoing ${made.length} sheet(s) from ${start}${opts.days > 1 ? ` to ${end}` : ""}`);
       }
       const packet = await buildPacket({ config, child, progress, days: opts.days, startDate: start, ai, subjects });
       packet.warnings.forEach((w) => log.warn(w));
       const end = addDays(start, opts.days - 1);
-      const base = join(config.output.dir, child.id, `${start}${opts.days > 1 ? `_to_${end}` : ""}`);
+      const subjectTag = subjects ? `_${subjects.join("-")}` : "";
+      const base = join(config.output.dir, child.id, `${start}${opts.days > 1 ? `_to_${end}` : ""}${subjectTag}`);
       log.info(`${child.name}: ${packet.sheets.length} sheets (${opts.days} day${opts.days > 1 ? "s" : ""})`);
       if (opts.dryRun) {
         packet.sheets.forEach(({ date, sheet }) => log.info(`  ${date}  ${sheet.code.padEnd(22)} ${sheet.title}`));

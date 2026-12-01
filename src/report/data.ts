@@ -2,6 +2,7 @@ import { SUBJECTS, type Child, type FamilyConfig, type SubjectId } from "../core
 import { binderNumber, SECTIONS } from "../curriculum/binder.js";
 import { findLevel, getLevel } from "../curriculum/ladders.js";
 import { addDays } from "../packet.js";
+import type { UnmatchedPhoto } from "../photos.js";
 import { subjectProgress, type Adjustment, type ProgressData, type SavedReview, type ScoreEntry, type SheetRecord } from "../progress/store.js";
 
 export const TREND_WEEKS = 6;
@@ -40,6 +41,8 @@ export interface WeekReport {
   readonly end: string;
   readonly weekLabels: readonly string[];
   readonly children: readonly ChildWeek[];
+  /** Photos moved to data/photos/unmatched/ during this week, with reasons. */
+  readonly unmatched: readonly UnmatchedPhoto[];
 }
 
 const within = (date: string, start: string, end: string) => date >= start && date <= end;
@@ -90,6 +93,10 @@ function childWeek(input: {
   }));
 
   const weekReviews = input.reviews.filter((r) => within(r.gradedAt, start, end));
+  const allGradedCodes = new Set([
+    ...input.reviews.map((r) => r.code),
+    ...open.flatMap((s) => subjectProgress(progress, child.id, s).scores.map((x) => x.code)),
+  ]);
   return {
     id: child.id,
     name: child.name,
@@ -106,7 +113,7 @@ function childWeek(input: {
     strengths: topCounts(weekReviews.flatMap((r) => r.strengths), 5),
     struggles: topCounts(weekReviews.flatMap((r) => r.struggles), 5),
     missed: input.records
-      .filter((r) => within(r.date, start, addDays(end, -2)) && !weekReviews.some((v) => v.code === r.code) && !weekScores.some((x) => x.code === r.code))
+      .filter((r) => r.subject !== "coloring" && within(r.date, start, addDays(end, -2)) && !allGradedCodes.has(r.code))
       .map((r) => binderNumber(r.subject, r.code)),
   };
 }
@@ -118,6 +125,7 @@ export function buildWeekReport(input: {
   records: Readonly<Record<string, readonly SheetRecord[]>>;
   reviews: Readonly<Record<string, readonly SavedReview[]>>;
   adjustments: readonly Adjustment[];
+  unmatched?: readonly UnmatchedPhoto[];
   end: string;
 }): WeekReport {
   const start = addDays(input.end, -6);
@@ -129,5 +137,6 @@ export function buildWeekReport(input: {
     children: input.config.children.map((child) =>
       childWeek({ child, progress: input.progress, records: input.records[child.id] ?? [], reviews: input.reviews[child.id] ?? [], adjustments: input.adjustments, start, end: input.end }),
     ),
+    unmatched: input.unmatched ?? [],
   };
 }

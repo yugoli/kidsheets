@@ -1,7 +1,7 @@
 import { editSubjectFile } from "./core/config-edit.js";
 import type { Child, SubjectId } from "./core/schema.js";
 import { getLevel } from "./curriculum/ladders.js";
-import { subjectProgress, type Adjustment, type ProgressStore, type SheetRecord } from "./progress/store.js";
+import { bumpEpoch, subjectProgress, type Adjustment, type ProgressStore, type SheetRecord } from "./progress/store.js";
 import { decideAdjustment } from "./review/adjust.js";
 import { applyReview } from "./review/apply.js";
 import type { ReviewResult } from "./review/review.js";
@@ -38,14 +38,19 @@ export async function autoAdjust(opts: {
   apply: boolean;
   date: string;
 }): Promise<Adjustment[]> {
-  const progress = await opts.store.load();
+  let progress = await opts.store.load();
+  let epochChanged = false;
   const made: Adjustment[] = [];
   for (const subject of new Set(opts.subjects)) {
     const current = opts.child.subjects[subject];
     if (!current) continue;
     const decision = decideAdjustment(subject, subjectProgress(progress, opts.child.id, subject), current, getLevel(subject, current.level).targetMinutes);
     if (!decision) continue;
-    if (opts.apply) await editSubjectFile(opts.configPath, opts.child.id, subject, decision.to);
+    if (opts.apply) {
+      await editSubjectFile(opts.configPath, opts.child.id, subject, decision.to);
+      progress = bumpEpoch(progress, opts.child.id, subject);
+      epochChanged = true;
+    }
     const entry: Adjustment = {
       date: opts.date,
       childId: opts.child.id,
@@ -58,5 +63,6 @@ export async function autoAdjust(opts: {
     await opts.store.appendAdjustment(entry);
     made.push(entry);
   }
+  if (epochChanged) await opts.store.save(progress);
   return made;
 }

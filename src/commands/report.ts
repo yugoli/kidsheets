@@ -1,11 +1,12 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { chromium } from "playwright";
 import { claudeClientOrUndefined } from "../ai/services.js";
 import { loadFamilyConfig } from "../core/config.js";
 import { log } from "../core/log.js";
+import { addDays } from "../packet.js";
+import { listUnmatched } from "../photos.js";
 import { createProgressStore } from "../progress/store.js";
-import { createPdfRenderer } from "../render/pdf.js";
+import { createPdfRenderer, type PdfRenderer } from "../render/pdf.js";
 import { accuracyBarsSvg, trendSvg } from "../report/charts.js";
 import { buildWeekReport, type WeekReport } from "../report/data.js";
 import { reportHtml, reportSubject } from "../report/email.js";
@@ -26,25 +27,14 @@ export interface ReportOptions {
   readonly to?: readonly string[];
 }
 
-/** Render each SVG chart to a crisp PNG (2x) for email. */
-async function chartPngs(week: WeekReport): Promise<Map<string, Buffer>> {
-  const svgs = new Map<string, string>();
+/** Render each SVG chart to a crisp PNG (2x) for email, reusing the report's single Chromium instance. */
+async function chartPngs(renderer: PdfRenderer, week: WeekReport): Promise<Map<string, Buffer>> {
+  const out = new Map<string, Buffer>();
   for (const c of week.children) {
-    svgs.set(`acc-${c.id}`, accuracyBarsSvg(c));
-    svgs.set(`trend-${c.id}`, trendSvg(c, week.weekLabels));
+    out.set(`acc-${c.id}`, await renderer.renderSvgPng(accuracyBarsSvg(c)));
+    out.set(`trend-${c.id}`, await renderer.renderSvgPng(trendSvg(c, week.weekLabels)));
   }
-  const browser = await chromium.launch();
-  try {
-    const page = await browser.newPage({ deviceScaleFactor: 2 });
-    const out = new Map<string, Buffer>();
-    for (const [id, svg] of svgs) {
-      await page.setContent(`<html><body style="margin:0">${svg}</body></html>`);
-      out.set(id, await page.locator("svg").screenshot());
-    }
-    return out;
-  } finally {
-    await browser.close();
-  }
+  return out;
 }
 
 async function gather(configPath: string, dataDir: string, end: string) {
@@ -52,7 +42,8 @@ async function gather(configPath: string, dataDir: string, end: string) {
   const store = createProgressStore(dataDir);
   const records = Object.fromEntries(await Promise.all(config.children.map(async (c) => [c.id, await store.listSheets(c.id)] as const)));
   const reviews = Object.fromEntries(await Promise.all(config.children.map(async (c) => [c.id, await store.listReviews(c.id)] as const)));
-  const week = buildWeekReport({ config, progress: await store.load(), records, reviews, adjustments: await store.loadAdjustments(), end });
+  const unmatched = await listUnmatched(dataDir, { start: addDays(end, -6), end });
+  const week = buildWeekReport({ config, progress: await store.load(), records, reviews, adjustments: await store.loadAdjustments(), unmatched, end });
   return { config, week };
 }
 
@@ -73,16 +64,18 @@ export async function runReport(opts: ReportOptions): Promise<void> {
 
   // Loaded after insights so this week's insights call is included.
   const usage: UsageSummary = summarizeUsage(await loadUsage(usageLogPath(opts.dataDir)), { start: week.start, end: week.end }, await loadCorrections(opts.dataDir));
-  const pngs = await chartPngs(week);
-  const dataUrl = (id: string) => `data:image/png;base64,${pngs.get(id)?.toString("base64") ?? ""}`;
-  const fileHtml = reportHtml(week, insights, dataUrl, usage);
   const dir = join(config.output.dir, "reports");
   await mkdir(dir, { recursive: true });
   const htmlPath = join(dir, `${end}.html`);
   const pdfPath = join(dir, `${end}.pdf`);
-  await writeFile(htmlPath, fileHtml);
+
+  let pngs: Map<string, Buffer>;
   const renderer = await createPdfRenderer();
   try {
+    pngs = await chartPngs(renderer, week);
+    const dataUrl = (id: string) => `data:image/png;base64,${pngs.get(id)?.toString("base64") ?? ""}`;
+    const fileHtml = reportHtml(week, insights, dataUrl, usage);
+    await writeFile(htmlPath, fileHtml);
     await renderer.render(fileHtml, pdfPath, config.output.paper);
   } finally {
     await renderer.close();

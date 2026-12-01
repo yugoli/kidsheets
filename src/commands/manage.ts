@@ -74,7 +74,9 @@ export async function runRecord(opts: { config: string; dataDir: string }, child
   const store = createProgressStore(opts.dataDir);
   const record = await store.findSheet(childId, normalizeCode(code));
   if (!record) throw new Error(`No saved sheet ${code} for ${childId}`);
-  const progress = addScore(await store.load(), childId, record.subject, {
+  const loaded = await store.load();
+  const epoch = subjectProgress(loaded, childId, record.subject).epoch ?? 0;
+  const progress = addScore(loaded, childId, record.subject, {
     date: today(),
     code: record.code,
     level: record.level,
@@ -83,6 +85,8 @@ export async function runRecord(opts: { config: string; dataDir: string }, child
     total: Number(m[2]),
     minutes: minutes !== undefined ? Number(minutes) : undefined,
     source: "manual",
+    epoch,
+    targetMinutes: record.targetMinutes,
   });
   await store.save(progress);
   const s = suggest(subjectProgress(progress, childId, record.subject), record.level, record.targetMinutes);

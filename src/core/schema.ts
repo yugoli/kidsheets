@@ -49,6 +49,8 @@ export const FamilyConfig = z.object({
       dir: z.string().default("output"),
       paper: z.enum(["letter", "a4"]).default("letter"),
       answerKeys: z.boolean().default(true),
+      /** Generate a separate 1-page PDF feedback card per graded photo (off by default to save paper; feedback is still saved and shown in `serve` / CLI). */
+      feedbackCards: z.boolean().default(false),
       /** bw = tuned for black-and-white laser printers (outline emoji, no tints); color = full color. */
       printer: z.enum(["bw", "color"]).default("bw"),
     })
@@ -71,7 +73,7 @@ export const FamilyConfig = z.object({
     .object({
       /** Use Claude for fresh passages / science / philosophy when credentials exist. */
       text: z.boolean().default(true),
-      /** Use an image model for coloring pages when OPENAI_API_KEY exists. */
+      /** Use an image model for coloring pages when GEMINI_API_KEY exists. */
       images: z.boolean().default(true),
     })
     .prefault({}),
@@ -94,6 +96,10 @@ export interface Sheet {
   readonly targetMinutes?: number;
   /** Number of gradable items; omitted for tracing / open-ended / coloring sheets. */
   readonly scoreTotal?: number;
+  /** Chinese: new characters introduced on this sheet (tracked so difficulty changes never skip or repeat). */
+  readonly taught?: readonly string[];
+  /** Internal legacy bootstrap: characters already taught on earlier sheets before tracking began. */
+  readonly taughtPrior?: readonly string[];
 }
 
 export interface ChildRef {

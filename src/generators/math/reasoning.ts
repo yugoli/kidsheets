@@ -27,7 +27,7 @@ const THINGS: ReadonlyArray<readonly [emoji: string, one: string, many: string]>
   ["🐚", "shell", "shells"],
   ["🖍️", "crayon", "crayons"],
 ];
-const SHAPES = ["🔴", "🔵", "🟡", "🟩", "🔺", "⭐"];
+const SHAPES = ["●", "○", "▲", "■", "★", "◆"];
 const FRUIT = ["🍎", "🍌", "🍐", "🍊", "🍇"];
 const ANIMAL_LEGS: ReadonlyArray<readonly [string, string, number]> = [
   ["dog", "dogs", 4],

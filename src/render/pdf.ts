@@ -7,6 +7,8 @@ import { fitScale, printableArea, type Paper } from "./layout.js";
 export interface PdfRenderer {
   render(htmlDoc: string, outPath: string, paper: Paper): Promise<void>;
   screenshot(htmlDoc: string, outPath: string): Promise<void>;
+  /** Render one standalone SVG to a crisp 2x PNG buffer (e.g. for email charts). */
+  renderSvgPng(svg: string): Promise<Buffer>;
   close(): Promise<void>;
 }
 
@@ -63,6 +65,15 @@ export async function createPdfRenderer(): Promise<PdfRenderer> {
         await page.setViewportSize({ width: 816, height: 1056 });
         await mkdir(dirname(outPath), { recursive: true });
         await page.screenshot({ path: outPath, fullPage: true });
+      } finally {
+        await page.close();
+      }
+    },
+    async renderSvgPng(svg) {
+      const page = await browser.newPage({ deviceScaleFactor: 2 });
+      try {
+        await page.setContent(`<html><body style="margin:0">${svg}</body></html>`);
+        return await page.locator("svg").screenshot();
       } finally {
         await page.close();
       }

@@ -183,6 +183,11 @@ src/cli.ts                    init · generate · record · status · advance ·
   - Grading instructions are cached when several photos are graded in one run; duplicate photos are skipped with no API call.
   - Claude text is cached per sheet (`--redo` no longer pays again). Coloring images are cached per theme and age band, reused across birthdays and model changes, and requests for the same picture are shared.
 
+- **2026-11-30, quality, QR headers, local web UI & storage hygiene** (full details in `CHANGELOG.md`)
+  - Bug fixes: B&W-safe geometric shapes in reasoning patterns, explicit `--apply` on `review`/`feedback-import`, subject-scoped `generate --redo --subjects`, persistent `C-WORDS` character tracking across difficulty changes, epoch-based & companion-aware auto-adjust, item-count score reconciliation, and accurate weekly `missed` list.
+  - Cost & reliability: header SVG QR codes decoded locally (\$0 identify), per-purpose Claude model tiering (Haiku/Sonnet/Opus), `grade-fix` hints fed back into grading prompts, single-Chromium `report`, concurrent packet AI generation, and active unmatched-photo surfacing (macOS notification + weekly email card).
+  - Paper & storage: per-sheet feedback PDFs off by default (`output.feedbackCards: false`), compact 1600px JPEG archiving, `kidsheets prune`, and the local parent studio web UI (`kidsheets serve`).
+
 ## Your next steps
 
 1. Add your Anthropic key to `.env` yourself (choose "your own machine" when you create it): `echo 'ANTHROPIC_API_KEY=sk-ant-...' >> .env`

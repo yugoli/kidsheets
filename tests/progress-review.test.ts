@@ -1,14 +1,17 @@
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { MessagesClient } from "../src/ai/claude.js";
+import { runGenerate } from "../src/commands/generate.js";
+import { runFeedbackImport } from "../src/commands/review.js";
 import { parseFamilyConfig } from "../src/core/config.js";
 import { editSubject } from "../src/core/config-edit.js";
 import { menuPages, menuText } from "../src/menu.js";
 import { addDays, buildPacket } from "../src/packet.js";
 import {
   addScore,
+  addTaught,
   bumpCounter,
   counterFor,
   createProgressStore,
@@ -20,7 +23,8 @@ import {
   type SheetRecord,
 } from "../src/progress/store.js";
 import { applyReview, feedbackCard } from "../src/review/apply.js";
-import { gradeSheet, normalizeCode, ReviewResult, type ReviewResult as Review } from "../src/review/review.js";
+import { recentCorrectionHints } from "../src/review/fix.js";
+import { gradeSheet, normalizeCode, reconcileReviewScore, ReviewResult, type ReviewResult as Review } from "../src/review/review.js";
 import { htmlDocument, renderAnswerKey, renderSheet } from "../src/render/layout.js";
 
 const YAML = `# my family
@@ -210,15 +214,79 @@ describe("photo review loop", () => {
     expect(next.sheets[0]!.sheet.body).toMatch(/<span>7<\/span> \+ <span>5<\/span>/);
   });
 
-  it("grades photos against the saved answer key via Claude", async () => {
-    const seen: unknown[] = [];
+  it("grades photos against the saved answer key via Claude and includes correction hints", async () => {
+    const seen: { system?: unknown; messages?: unknown }[] = [];
     const client = {
-      beta: { messages: { create: async (p: unknown) => (seen.push(p), { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ ...review, sheetCode: "garbled" }) }] }) } },
+      beta: { messages: { create: async (p: { system?: unknown; messages?: unknown }) => (seen.push(p), { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ ...review, sheetCode: "garbled" }) }] }) } },
     } as unknown as MessagesClient;
-    const out = await gradeSheet(client, { photos: [{ type: "image", mediaType: "image/jpeg", data: "AAAA" }], record, childName: "Sam", age: 6 });
+    const hints = recentCorrectionHints(
+      [
+        { ts: "2026-11-26T10:00:00Z", day: "2026-11-26", childId: "sam", code: "M-ADD10 · 002", subject: "math", gradedAt: "2026-11-26", before: { correct: 8, total: 10 }, after: { correct: 9, total: 10 }, flipped: ["(3) 4+5 → right"], note: "child's 9 can look like 4" },
+        { ts: "2026-11-26T10:00:00Z", day: "2026-11-26", childId: "lily", code: "R-UPPER · 001", subject: "reading", gradedAt: "2026-11-26", before: { correct: 5, total: 6 }, after: { correct: 6, total: 6 }, flipped: ["A → right"] },
+      ],
+      "sam",
+      "math",
+    );
+    expect(hints).toEqual(["M-ADD10 · 002: (3) 4+5 → right — note: child's 9 can look like 4"]);
+    const out = await gradeSheet(client, { photos: [{ type: "image", mediaType: "image/jpeg", data: "AAAA" }], record, childName: "Sam", age: 6, hints });
     expect(out.sheetCode).toBe("M-ADD10 · 003");
-    expect(JSON.stringify(seen[0])).toContain("(2) 12");
+    expect(JSON.stringify(seen[0]!.messages)).toContain("(2) 12");
+    expect(JSON.stringify(seen[0]!.messages)).toContain("child's 9 can look like 4");
+    expect(JSON.stringify(seen[0]!.system)).not.toContain("child's 9 can look like 4"); // keeps system prompt cacheable
   });
+
+  it("reconciles Claude's score against item-by-item marks", () => {
+    const fullMismatch: Review = {
+      ...review,
+      correct: 3,
+      total: 3,
+      items: [
+        { item: "1", childAnswer: "5", correct: true, note: "" },
+        { item: "2", childAnswer: "6", correct: false, note: "off by 1" },
+        { item: "3", childAnswer: "9", correct: true, note: "" },
+      ],
+    };
+    expect(reconcileReviewScore(fullMismatch).correct).toBe(2);
+    const partialMismatch: Review = {
+      ...review,
+      correct: 10,
+      total: 10,
+      items: [{ item: "2", childAnswer: "6", correct: false, note: "wrong" }],
+    };
+    expect(reconcileReviewScore(partialMismatch).correct).toBe(9);
+  });
+
+  it("feedback-import does not modify config unless --apply is passed, and only writes feedback PDFs when enabled", async () => {
+    const root = await mkdtemp(join(tmpdir(), "ks-noapply-"));
+    const cfgPath = join(root, "family.yaml");
+    const dataDir = join(root, "data");
+    const outDir = join(root, "out");
+    await writeFile(
+      cfgPath,
+      `children:\n  - id: sam\n    name: Sam\n    age: 6\n    subjects:\n      math: { level: M-ADD10, difficulty: 5, style: kumon }\noutput: { dir: ${JSON.stringify(outDir)} }\n`,
+    );
+    const store = createProgressStore(dataDir);
+    await store.saveSheet({ ...record, code: "M-ADD10 · 001" });
+    await store.saveSheet({ ...record, code: "M-ADD10 · 002" });
+    const weak = { ...review, correct: 4, total: 10, items: [], difficultyChange: -1 };
+    const r1 = join(root, "r1.json");
+    const r2 = join(root, "r2.json");
+    await writeFile(r1, JSON.stringify({ ...weak, sheetCode: "M-ADD10 · 001" }));
+    await writeFile(r2, JSON.stringify({ ...weak, sheetCode: "M-ADD10 · 002" }));
+    await runFeedbackImport("sam", r1, { config: cfgPath, dataDir });
+    await runFeedbackImport("sam", r2, { config: cfgPath, dataDir });
+    expect(await readFile(cfgPath, "utf8")).toMatch(/difficulty: 5/); // untouched without --apply
+    expect(await readdir(join(outDir, "sam", "feedback")).catch(() => [])).toEqual([]); // skipped by default
+
+    // When feedbackCards: true is explicitly opted in, binder-numbered PDFs are generated.
+    await writeFile(
+      cfgPath,
+      `children:\n  - id: sam\n    name: Sam\n    age: 6\n    subjects:\n      math: { level: M-ADD10, difficulty: 5, style: kumon }\noutput: { dir: ${JSON.stringify(outDir)}, feedbackCards: true }\n`,
+    );
+    await runFeedbackImport("sam", r2, { config: cfgPath, dataDir });
+    const feedbackFiles = await readdir(join(outDir, "sam", "feedback"));
+    expect(feedbackFiles.some((f) => f.endsWith("_M06-002.pdf"))).toBe(true);
+  }, 30_000);
 
   it("renders a kid feedback card", () => {
     const card = String(feedbackCard({ id: "sam", name: "Sam", age: 6 }, record, review));
@@ -238,13 +306,34 @@ describe("layout", () => {
 });
 
 describe("redo", () => {
-  it("rewinds each level to its lowest sheet number for the given records", async () => {
+  it("rewinds each level to its lowest sheet number and rolls back taught characters", async () => {
     const { rewindForRedo } = await import("../src/progress/store.js");
     let p = bumpCounter(bumpCounter(bumpCounter(EMPTY_PROGRESS, "sam", "math", "M-ADD10"), "sam", "math", "M-ADD10"), "sam", "math", "M-ADD10");
+    p = addTaught(p, "sam", "chinese", ["如", "果", "但", "从"]);
     const rec = (code: string): SheetRecord => ({ ...record, childId: "sam", code });
-    p = rewindForRedo(p, [rec("M-ADD10 · 003"), rec("M-ADD10-THINK · 002"), rec("M-ADD10 · 002")]);
+    const zhRec: SheetRecord = { ...record, childId: "sam", subject: "chinese", level: "C-WORDS", code: "C-WORDS · 002", taught: ["但", "从"] };
+    p = rewindForRedo(p, [rec("M-ADD10 · 003"), rec("M-ADD10-THINK · 002"), rec("M-ADD10 · 002"), zhRec]);
     expect(counterFor(p, "sam", "math", "M-ADD10")).toBe(1);
+    expect(subjectProgress(p, "sam", "chinese").taught).toEqual(["如", "果"]);
   });
+
+  it("generate --redo --subjects only rewinds and replaces the requested subject", async () => {
+    const root = await mkdtemp(join(tmpdir(), "ks-redo-sub-"));
+    const cfgPath = join(root, "family.yaml");
+    const dataDir = join(root, "data");
+    const outDir = join(root, "out");
+    await writeFile(
+      cfgPath,
+      `children:\n  - id: sam\n    name: Sam\n    age: 6\n    subjects:\n      math: { level: M-ADD10, difficulty: 5, style: kumon }\n      chinese: { level: C-NATURE, difficulty: 4 }\noutput: { dir: ${JSON.stringify(outDir)}, answerKeys: false }\nai: { text: false, images: false }\n`,
+    );
+    await runGenerate({ config: cfgPath, dataDir, days: 1, start: "2026-12-01" });
+    await runGenerate({ config: cfgPath, dataDir, days: 1, start: "2026-12-01", subjects: "math", redo: true });
+    const store = createProgressStore(dataDir);
+    const sheets = await store.listSheets("sam");
+    expect(sheets.map((s) => s.code).sort()).toEqual(["C-NATURE · 001", "M-ADD10 · 001"]); // chinese untouched!
+    const pdfs = (await readdir(join(outDir, "sam"))).sort();
+    expect(pdfs).toEqual(["2026-12-01.pdf", "2026-12-01_math.pdf"]); // full packet preserved
+  }, 30_000);
 });
 
 describe("layout for pre-readers", () => {

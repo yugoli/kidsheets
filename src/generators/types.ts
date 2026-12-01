@@ -46,6 +46,8 @@ export interface GenContext {
   readonly known?: readonly string[];
   /** Chinese: characters to learn next, in order, from the subject's `learning` setting. */
   readonly learning?: readonly string[];
+  /** Chinese: characters already taught on earlier sheets (prevents skips/repeats when difficulty changes). */
+  readonly taught?: readonly string[];
 }
 
 export type Generator = (ctx: GenContext) => Promise<readonly Sheet[]>;

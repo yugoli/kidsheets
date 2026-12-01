@@ -2,7 +2,7 @@ import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { log } from "../core/log.js";
-import { SubjectId } from "../core/schema.js";
+import { SubjectId, type SubjectId as SubjectIdType } from "../core/schema.js";
 import type { SavedReview } from "../progress/store.js";
 
 /** One grown-up correction of Claude's grade — the ground truth for grader accuracy. */
@@ -115,4 +115,22 @@ export async function loadCorrections(dataDir: string): Promise<Correction[]> {
   });
   if (parsed.length < lines.length) log.warn(`Skipped ${lines.length - parsed.length} unreadable correction(s)`);
   return parsed;
+}
+
+/**
+ * Format recent parent corrections for a child + subject as concise grading hints so Claude
+ * learns recurring handwriting quirks and parent grading preferences over time.
+ */
+export function recentCorrectionHints(corrections: readonly Correction[], childId: string, subject: SubjectIdType, limit = 3): string[] {
+  return [...corrections]
+    .filter((c) => c.childId === childId && c.subject === subject && (c.flipped.length > 0 || Boolean(c.note?.trim())))
+    .sort((a, b) => b.ts.localeCompare(a.ts))
+    .slice(0, limit)
+    .map((c) => {
+      const parts = [
+        c.flipped.length ? c.flipped.join(", ") : `${c.before.correct}/${c.before.total} → ${c.after.correct}/${c.after.total}`,
+        c.note?.trim() ? `note: ${c.note.trim()}` : "",
+      ].filter(Boolean);
+      return `${c.code}: ${parts.join(" — ")}`;
+    });
 }

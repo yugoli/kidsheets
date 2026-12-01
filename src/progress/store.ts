@@ -21,6 +21,10 @@ export const ScoreEntry = z.object({
   signal: z.union([z.literal(-1), z.literal(0), z.literal(1)]).optional(),
   /** A grown-up fixed Claude's grade (`grade-fix`). */
   corrected: z.boolean().optional(),
+  /** Adjustment epoch when this score was recorded (prevents stale scores from triggering oscillation). */
+  epoch: z.number().int().min(0).optional(),
+  /** Target completion time for this specific sheet (e.g. 10m drill vs 15m reasoning). */
+  targetMinutes: z.number().positive().optional(),
 });
 export type ScoreEntry = z.infer<typeof ScoreEntry>;
 
@@ -29,6 +33,10 @@ export const SubjectProgress = z.object({
   counters: z.record(z.string(), z.number().int().min(0)).default({}),
   focus: z.array(z.string()).default([]),
   scores: z.array(ScoreEntry).default([]),
+  /** Characters already taught on earlier sheets (e.g. Chinese C-WORDS), so difficulty changes don't skip or repeat. */
+  taught: z.array(z.string()).optional(),
+  /** Incremented on each applied auto-adjustment so old scores at a previous setting don't cause bounce-backs. */
+  epoch: z.number().int().min(0).optional(),
 });
 export type SubjectProgress = z.infer<typeof SubjectProgress>;
 
@@ -49,6 +57,10 @@ export const SheetRecord = z.object({
   instructions: z.string(),
   answers: z.array(z.string()),
   targetMinutes: z.number().optional(),
+  /** Number of gradable items on the sheet (omitted for open-ended / coloring sheets). */
+  scoreTotal: z.number().int().positive().optional(),
+  /** New characters introduced on this sheet (removed on `--redo`). */
+  taught: z.array(z.string()).optional(),
 });
 export type SheetRecord = z.infer<typeof SheetRecord>;
 
@@ -109,20 +121,40 @@ export function setCounter(p: ProgressData, childId: string, subject: SubjectId,
   return withSubject(p, childId, subject, (s) => ({ ...s, counters: { ...s.counters, [level]: Math.max(0, value) } }));
 }
 
+export function addTaught(p: ProgressData, childId: string, subject: SubjectId, chars: readonly string[]): ProgressData {
+  if (chars.length === 0) return p;
+  return withSubject(p, childId, subject, (s) => ({ ...s, taught: [...new Set([...(s.taught ?? []), ...chars])] }));
+}
+
+export function bumpEpoch(p: ProgressData, childId: string, subject: SubjectId): ProgressData {
+  return withSubject(p, childId, subject, (s) => ({ ...s, epoch: (s.epoch ?? 0) + 1 }));
+}
+
 /**
- * Rewind counters so sheets already generated for these dates are produced again with the
- * same numbers (used by `generate --redo`). Each level goes back to its lowest sheet number seen.
+ * Rewind counters (and taught-character records) so sheets already generated for these dates are
+ * produced again with the same numbers (used by `generate --redo`). Each level goes back to its lowest sheet number seen.
  */
 export function rewindForRedo(p: ProgressData, records: readonly SheetRecord[]): ProgressData {
   const lowest = new Map<string, { childId: string; subject: SubjectId; level: string; n: number }>();
+  const dropTaught = new Map<string, { childId: string; subject: SubjectId; chars: Set<string> }>();
   for (const r of records) {
+    if (r.taught?.length) {
+      const tk = `${r.childId}|${r.subject}`;
+      const bucket = dropTaught.get(tk) ?? { childId: r.childId, subject: r.subject, chars: new Set<string>() };
+      r.taught.forEach((c) => bucket.chars.add(c));
+      dropTaught.set(tk, bucket);
+    }
     const n = Number(/(\d+)\s*$/.exec(r.code)?.[1]);
     if (!Number.isFinite(n)) continue;
     const key = `${r.childId}|${r.subject}|${r.level}`;
     const prev = lowest.get(key);
     if (!prev || n < prev.n) lowest.set(key, { childId: r.childId, subject: r.subject, level: r.level, n });
   }
-  return [...lowest.values()].reduce((acc, x) => setCounter(acc, x.childId, x.subject, x.level, x.n - 1), p);
+  let next = [...lowest.values()].reduce((acc, x) => setCounter(acc, x.childId, x.subject, x.level, x.n - 1), p);
+  for (const { childId, subject, chars } of dropTaught.values()) {
+    next = withSubject(next, childId, subject, (s) => (s.taught ? { ...s, taught: s.taught.filter((c) => !chars.has(c)) } : s));
+  }
+  return next;
 }
 
 /** Adds a score; a re-graded sheet (same code) replaces its earlier score. */
@@ -247,5 +279,7 @@ export function toSheetRecord(sheet: Sheet, meta: { childId: string; level: stri
     instructions: sheet.instructions,
     answers: [...sheet.answers],
     targetMinutes: sheet.targetMinutes,
+    ...(sheet.scoreTotal !== undefined ? { scoreTotal: sheet.scoreTotal } : {}),
+    ...(sheet.taught?.length ? { taught: [...sheet.taught] } : {}),
   };
 }

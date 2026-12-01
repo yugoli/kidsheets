@@ -113,6 +113,16 @@ describe("reasoning (Russian-math style)", () => {
       );
     expect(kinds(10).size).toBeGreaterThan(kinds(1).size);
   });
+  it("uses monochrome-distinct geometric shapes in pattern-shapes (B&W laser safe)", () => {
+    const shapeProblems = Array.from({ length: 20 }, (_, s) => reasoningProblems({ difficulty: 2, max: 10, rng: createRng(s) }))
+      .flat()
+      .filter((p) => p.kind === "pattern-shapes");
+    expect(shapeProblems.length).toBeGreaterThan(0);
+    for (const p of shapeProblems) {
+      expect(p.text).not.toMatch(/[🔴🔵🟡]/u);
+      expect(String(p.answer)).toMatch(/^[●○▲■★◆]$/u);
+    }
+  });
 });
 
 describe("math generators", () => {

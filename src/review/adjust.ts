@@ -1,7 +1,7 @@
 import { clampDifficulty } from "../core/difficulty.js";
 import type { SubjectId } from "../core/schema.js";
 import { findLevel, levelsFor, nextLevel } from "../curriculum/ladders.js";
-import type { SubjectProgress } from "../progress/store.js";
+import type { ScoreEntry, SubjectProgress } from "../progress/store.js";
 
 export interface Settings {
   readonly level: string;
@@ -18,6 +18,15 @@ const NOT_AUTO_TUNED: ReadonlySet<SubjectId> = new Set(["philosophy", "coloring"
 
 const pct = (s: { correct: number; total: number }) => s.correct / s.total;
 
+/**
+ * Sheet set key: "M-ADDSUB20 · 001", "M-ADDSUB20-SPLIT · 001", and "M-ADDSUB20-THINK · 001"
+ * all belong to set "001" (one day's math sheets), so a single day can't trigger 3-in-a-row mastery.
+ */
+function sheetSetKey(s: ScoreEntry): string {
+  const m = /(\d+)\s*$/.exec(s.code);
+  return m ? `${s.level}#${m[1]!.padStart(3, "0")}` : s.code;
+}
+
 function previousLevel(subject: SubjectId, id: string): string | undefined {
   const ladder = levelsFor(subject);
   const i = ladder.findIndex((l) => l.id === id);
@@ -25,21 +34,36 @@ function previousLevel(subject: SubjectId, id: string): string | undefined {
 }
 
 /**
- * Steady auto-tuning from graded sheets at the *current* level + difficulty only, so a
- * change resets the evidence and one odd sheet can't swing things:
- *  - 3 in a row ≥ 90% (and within ~target time when timed) → next level, difficulty −2
- *  - last 2 < 60% → difficulty −1 (or the previous level when already at 1)
+ * Steady auto-tuning from graded sheets at the *current* level, difficulty and adjustment epoch only,
+ * so returning to a previous setting starts fresh and one odd sheet can't swing things:
+ *  - 3 distinct sheet sets in a row with every graded sheet ≥ 90% (and within ~target time) → next level, difficulty −2
+ *  - last 2 sheets < 60% → difficulty −1 (or the previous level when already at 1)
  *  - last 2 reviews both say "too easy" / "too hard" → difficulty ±1
  */
 export function decideAdjustment(subject: SubjectId, progress: SubjectProgress, current: Settings, targetMinutes?: number): Decision | undefined {
   if (NOT_AUTO_TUNED.has(subject)) return undefined;
-  const here = progress.scores.filter((s) => s.level === current.level && s.difficulty === current.difficulty);
-  const last3 = here.slice(-3);
+  const epoch = progress.epoch ?? 0;
+  const here = progress.scores.filter((s) => (s.epoch ?? 0) === epoch && s.level === current.level && s.difficulty === current.difficulty);
+
+  // Group by sheet set in chronological order of last appearance so companion sheets (drill + split + reasoning)
+  // count as one day's set and a weak companion blocks premature advancement.
+  const sets = new Map<string, ScoreEntry[]>();
+  for (const s of here) {
+    const k = sheetSetKey(s);
+    const list = sets.get(k) ?? [];
+    sets.delete(k);
+    sets.set(k, [...list, s]);
+  }
+  const last3Sets = [...sets.values()].slice(-3);
   const last2 = here.slice(-2);
 
-  if (last3.length === 3 && last3.every((s) => pct(s) >= 0.9)) {
-    const timed = last3.filter((s) => s.minutes !== undefined);
-    const fast = targetMinutes === undefined || timed.every((s) => (s.minutes ?? 0) <= targetMinutes * 1.2);
+  if (last3Sets.length === 3 && last3Sets.every((group) => group.every((s) => pct(s) >= 0.9))) {
+    const allInSets = last3Sets.flat();
+    const timed = allInSets.filter((s) => s.minutes !== undefined);
+    const fast = timed.every((s) => {
+      const limit = s.targetMinutes ?? targetMinutes;
+      return limit === undefined || (s.minutes ?? 0) <= limit * 1.2;
+    });
     if (fast) {
       const next = nextLevel(subject, current.level);
       if (next) return { to: { level: next.id, difficulty: Math.max(1, current.difficulty - 2) }, reason: `3 sheets in a row at 90%+ at ${current.level} → moved up to ${next.title}` };

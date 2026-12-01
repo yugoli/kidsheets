@@ -2,9 +2,11 @@ import { readFile, stat } from "node:fs/promises";
 import { extname } from "node:path";
 import { z } from "zod";
 import { claudeJson, type MessagesClient, type UserPart } from "../ai/claude.js";
+import { log } from "../core/log.js";
 import { REASONING_KINDS } from "../generators/math/reasoning.js";
 import type { SheetRecord } from "../progress/store.js";
 import { headerStrip } from "../photos.js";
+import { decodePhotoQr } from "../qr.js";
 
 /** What a review of one completed sheet produces. Same shape from the CLI or from a chat import. */
 export const ReviewResult = z.object({
@@ -68,7 +70,7 @@ export const FOCUS_RULES = `Focus tokens (exact formats, only for things the chi
 - science / philosophy / coloring: leave focusAdd empty`;
 
 const REVIEW_SYSTEM = `You are a warm, precise early-childhood tutor reviewing photos of a child's completed printable worksheet.
-Grade strictly against the answer key, item by item. Read handwriting generously for the child's age: accept reversed digits/letters as correct-but-note-it for ages under 6, and mark answers you cannot read as incorrect with note "unclear".
+Grade strictly against the answer key, item by item. Include every gradable item in "items", and make sure "correct" equals the exact number of items with correct: true and "total" equals the total number of graded items. Read handwriting generously for the child's age: accept reversed digits/letters as correct-but-note-it for ages under 6, and mark answers you cannot read as incorrect with note "unclear".
 For open-ended items (drawings, opinions, philosophy, coloring) judge effort and reasoning, not a key: count them correct when attempted thoughtfully.
 Feedback for the child: address them by first name, 2-3 short sentences they can understand, praising a specific effort or strategy (not "smart"), and one gentle next step. No sarcasm, no comparisons with other children.
 Parent summary: what went well, the error patterns you saw (e.g. counting on from the wrong number, b/d reversal, skipped stroke order), and what to practice.
@@ -123,10 +125,12 @@ export async function identifySheet(client: MessagesClient, photos: readonly Use
 }
 
 /**
- * Read the header cheaply: first from a cropped header strip (~560 image tokens, low effort), and only
- * if that fails from the whole photo.
+ * Read the header cheaply: first decode the printed QR code locally ($0, instant), then fall back
+ * to a cropped header strip with Claude Haiku, and finally the full photo if needed.
  */
 export async function identifyPhoto(client: MessagesClient, preparedPath: string, workDir: string): Promise<{ sheetCode: string | null; childId: string | null }> {
+  const qr = await decodePhotoQr(preparedPath);
+  if (qr) return { sheetCode: normalizeCode(qr.sheetCode), childId: qr.childId };
   const strip = await headerStrip(preparedPath, workDir).catch(() => undefined);
   if (strip) {
     const fromStrip = await identifySheet(client, [await loadPhoto(strip)]);
@@ -135,7 +139,32 @@ export async function identifyPhoto(client: MessagesClient, preparedPath: string
   return identifySheet(client, [await loadPhoto(preparedPath)]);
 }
 
-export async function gradeSheet(client: MessagesClient, opts: { photos: readonly UserPart[]; record: SheetRecord; childName: string; age: number; cacheSystem?: boolean }): Promise<ReviewResult> {
+/**
+ * Reconcile Claude's top-level correct/total against its item-by-item array so LLM counting drift
+ * never corrupts the saved score. When all items are listed (`items.length === total`), the item count
+ * is authoritative; when only a subset is listed, clamp `correct` to what the listed items allow.
+ */
+export function reconcileReviewScore(result: ReviewResult): ReviewResult {
+  if (result.items.length === 0) return result;
+  const rightItems = result.items.filter((i) => i.correct).length;
+  const wrongItems = result.items.length - rightItems;
+  let correct = result.correct;
+  if (result.items.length === result.total) {
+    correct = rightItems;
+  } else {
+    correct = Math.min(Math.max(correct, rightItems), result.total - wrongItems);
+  }
+  if (correct !== result.correct) {
+    log.warn(`Reconciled grader count on ${result.sheetCode}: reported ${result.correct}/${result.total}, item marks show ${correct}/${result.total}`);
+    return { ...result, correct };
+  }
+  return result;
+}
+
+export async function gradeSheet(
+  client: MessagesClient,
+  opts: { photos: readonly UserPart[]; record: SheetRecord; childName: string; age: number; cacheSystem?: boolean; hints?: readonly string[] },
+): Promise<ReviewResult> {
   const { record } = opts;
   const key = [
     `Child: ${opts.childName}, age ${opts.age}`,
@@ -145,6 +174,9 @@ export async function gradeSheet(client: MessagesClient, opts: { photos: readonl
     record.targetMinutes ? `Target time: ${record.targetMinutes} min` : "",
     "Answer key (one line per item, in order):",
     ...record.answers.map((a) => `  ${a}`),
+    ...(opts.hints?.length
+      ? ["", "Past parent grading corrections for this child (keep in mind when reading handwriting):", ...opts.hints.map((h) => `  - ${h}`)]
+      : []),
   ].join("\n");
   const result = await claudeJson(client, {
     purpose: "grade",
@@ -156,5 +188,5 @@ export async function gradeSheet(client: MessagesClient, opts: { photos: readonl
     describe: (v) => ({ confidence: v.confidence, correct: v.correct, total: v.total }),
   });
   if (result.correct > result.total) throw new Error(`Review returned an impossible score ${result.correct}/${result.total}`);
-  return { ...result, sheetCode: record.code };
+  return reconcileReviewScore({ ...result, sheetCode: record.code });
 }

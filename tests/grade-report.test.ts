@@ -6,7 +6,7 @@ import type { MessagesClient } from "../src/ai/claude.js";
 import { runGrade, withLock } from "../src/commands/grade.js";
 import { plist } from "../src/commands/schedule.js";
 import { parseFamilyConfig } from "../src/core/config.js";
-import { listInbox } from "../src/photos.js";
+import { listInbox, listUnmatched } from "../src/photos.js";
 import { bumpCounter, createProgressStore, EMPTY_PROGRESS, addScore, type ScoreEntry, type SubjectProgress } from "../src/progress/store.js";
 import { accuracyBarsSvg, trendSvg } from "../src/report/charts.js";
 import { buildWeekReport } from "../src/report/data.js";
@@ -41,6 +41,38 @@ describe("decideAdjustment (steady auto-tuning)", () => {
   });
   it("never auto-tunes open-ended subjects", () => {
     expect(decideAdjustment("philosophy", sp([{}, {}, {}]), { level: "P-FEELINGS", difficulty: 2 })).toBeUndefined();
+  });
+  it("ignores stale scores from an earlier epoch so reverting difficulty doesn't oscillate", () => {
+    const withOldEpoch: SubjectProgress = {
+      ...sp([{ epoch: 0 }, { epoch: 0 }, { epoch: 0 }]),
+      epoch: 2,
+    };
+    expect(decideAdjustment("math", withOldEpoch, cur)).toBeUndefined();
+  });
+  it("groups companion math sheets by sheet number and honors per-sheet targetMinutes", () => {
+    // One day of mixed math (drill + split + reasoning all sheet #001) is 1 set, not 3 in a row.
+    const oneDay = sp([
+      { code: "M-ADDSUB20 · 001", level: "M-ADDSUB20", difficulty: 6 },
+      { code: "M-ADDSUB20-SPLIT · 001", level: "M-ADDSUB20", difficulty: 6 },
+      { code: "M-ADDSUB20-THINK · 001", level: "M-ADDSUB20", difficulty: 6 },
+    ]);
+    expect(decideAdjustment("math", oneDay, { level: "M-ADDSUB20", difficulty: 6 }, 10)).toBeUndefined();
+    // 3 distinct days all strong, with a 15-min reasoning sheet finishing in 14 min (within its own 15m target).
+    const threeDays = sp([
+      { code: "M-ADDSUB20 · 001", level: "M-ADDSUB20", difficulty: 6, minutes: 9, targetMinutes: 10 },
+      { code: "M-ADDSUB20-THINK · 001", level: "M-ADDSUB20", difficulty: 6, minutes: 14, targetMinutes: 15 },
+      { code: "M-ADDSUB20 · 002", level: "M-ADDSUB20", difficulty: 6, minutes: 9, targetMinutes: 10 },
+      { code: "M-ADDSUB20 · 003", level: "M-ADDSUB20", difficulty: 6, minutes: 8, targetMinutes: 10 },
+    ]);
+    expect(decideAdjustment("math", threeDays, { level: "M-ADDSUB20", difficulty: 6 }, 10)?.to).toEqual({ level: "M-2DIGIT", difficulty: 4 });
+    // Weak reasoning companion on day 3 blocks premature advancement.
+    const weakThink = sp([
+      { code: "M-ADDSUB20 · 001", level: "M-ADDSUB20", difficulty: 6 },
+      { code: "M-ADDSUB20 · 002", level: "M-ADDSUB20", difficulty: 6 },
+      { code: "M-ADDSUB20 · 003", level: "M-ADDSUB20", difficulty: 6 },
+      { code: "M-ADDSUB20-THINK · 003", level: "M-ADDSUB20", difficulty: 6, correct: 5, total: 10 },
+    ]);
+    expect(decideAdjustment("math", weakThink, { level: "M-ADDSUB20", difficulty: 6 }, 10)).toBeUndefined();
   });
 });
 
@@ -118,7 +150,8 @@ describe("runGrade with a stubbed Claude", () => {
     expect(unmatched.some((f) => f.endsWith(".txt"))).toBe(true);
     const reviews = await store.listReviews("sam");
     expect(reviews[0]).toMatchObject({ correct: 9, total: 10, focusAdd: ["8+5"] });
-    expect((await readdir(join(root, "out", "sam", "feedback")))).toHaveLength(1);
+    // Per-sheet feedback card PDFs are off by default to save paper.
+    expect(await readdir(join(root, "out", "sam", "feedback")).catch(() => [])).toEqual([]);
 
     // The same photo again (e.g. an iCloud duplicate): skipped without calling Claude.
     await writeFile(join(inbox, "good 2.jpg"), jpeg);
@@ -185,6 +218,32 @@ describe("weekly report", () => {
     expect(withUsage).toContain("$0.03");
     expect(withUsage).toContain("claude-opus-5-5");
     expect(reportHtml(week, basicInsights(week), (id) => `cid:${id}`, summarizeUsage([], { start: week.start, end: week.end }))).not.toContain("Claude usage");
+  });
+
+  it("excludes coloring sheets and later-graded sheets from missed, and lists unmatched photos in email", async () => {
+    const lateProgress = addScore(progress, "sam", "chinese", { date: "2026-11-29", code: "C-NATURE · 001", level: "C-NATURE", difficulty: 4, correct: 8, total: 10, source: "review" });
+    const withColoring = {
+      sam: [
+        ...records.sam,
+        { code: "K-DIGITS · 001", childId: "sam", subject: "coloring" as const, level: "K-DIGITS", difficulty: 2, date: "2026-11-24", title: "Mystery", instructions: "", answers: [] },
+      ],
+    };
+    const dataDir = await mkdtemp(join(tmpdir(), "ks-unm-"));
+    const uDir = join(dataDir, "photos", "unmatched");
+    await mkdir(uDir, { recursive: true });
+    await writeFile(join(uDir, "2026-11-25_unmatched.jpg"), "x");
+    await writeFile(join(uDir, "2026-11-25_unmatched.jpg.txt"), "could not read the sheet code");
+    await writeFile(join(uDir, "2026-11-01_unmatched.jpg"), "x");
+    await writeFile(join(uDir, "2026-11-01_unmatched.jpg.txt"), "too old");
+    const unmatched = await listUnmatched(dataDir, { start: "2026-11-21", end: "2026-11-27" });
+    expect(unmatched).toEqual([{ filename: "2026-11-25_unmatched.jpg", date: "2026-11-25", reason: "could not read the sheet code" }]);
+
+    const w2 = buildWeekReport({ config, progress: lateProgress, records: withColoring, reviews: {}, adjustments: [], unmatched, end: "2026-11-27" });
+    expect(w2.children[0]!.missed).toEqual([]);
+    const html = reportHtml(w2, basicInsights(w2), (id) => `cid:${id}`);
+    expect(html).toContain("Photos needing a quick look (1)");
+    expect(html).toContain("2026-11-25_unmatched.jpg");
+    expect(html).toContain("could not read the sheet code");
   });
 
   it("refuses to send without Gmail credentials or recipients", async () => {

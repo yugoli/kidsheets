@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, readdir, rename, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
 import { promisify } from "node:util";
@@ -107,7 +107,34 @@ export async function archivePhoto(path: string, destDir: string, name: string, 
   for (let i = 2; await stat(dest).then(() => true).catch(() => false); i++) {
     dest = join(destDir, `${safe}_${i}${extname(path).toLowerCase()}`);
   }
-  await rename(path, dest);
+  try {
+    await rename(path, dest);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "EXDEV") throw err;
+    await copyFile(path, dest);
+    await rm(path, { force: true });
+  }
   if (note) await writeFile(`${dest}.txt`, note);
   return dest;
+}
+
+export interface UnmatchedPhoto {
+  readonly filename: string;
+  readonly date: string;
+  readonly reason: string;
+}
+
+/** List unmatched photos archived in `data/photos/unmatched/` (optionally filtered to a [start, end] date window). */
+export async function listUnmatched(dataDir: string, window?: { readonly start: string; readonly end: string }): Promise<UnmatchedPhoto[]> {
+  const dir = join(dataDir, "photos", "unmatched");
+  const names = await readdir(dir).catch(() => [] as string[]);
+  const photos = names.filter((n) => !n.startsWith(".") && !n.endsWith(".txt") && PHOTO_EXT.has(extname(n).toLowerCase())).sort();
+  const out: UnmatchedPhoto[] = [];
+  for (const filename of photos) {
+    const date = /^(\d{4}-\d{2}-\d{2})_/.exec(filename)?.[1] ?? "";
+    if (window && date && (date < window.start || date > window.end)) continue;
+    const reason = (await readFile(join(dir, `${filename}.txt`), "utf8").catch(() => "")).trim() || "could not be matched";
+    out.push({ filename, date, reason });
+  }
+  return out;
 }

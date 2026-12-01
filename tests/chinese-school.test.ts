@@ -49,6 +49,21 @@ describe("character settings", () => {
     expect(plan.allowed.has("山")).toBe(true);
     expect(plan.fresh).toEqual([]);
   });
+
+  it("never skips or repeats characters when difficulty changes between 5 and 6", () => {
+    // Queue (excluding KNOWN 朋友): 如果但从到请问开起合才谁
+    const s0 = planChars({ known: KNOWN, learning: LEARNING, sheetIndex: 0, difficulty: 5, focus: [], taught: [] });
+    expect(s0.fresh).toEqual(["如", "果"]);
+    const s1 = planChars({ known: KNOWN, learning: LEARNING, sheetIndex: 1, difficulty: 5, focus: [], taught: s0.fresh });
+    expect(s1.fresh).toEqual(["但", "从"]);
+    // Auto-adjust bumps difficulty from 5 → 6 (2 → 3 chars/sheet): next must be 到 请 问, not skipping ahead!
+    const taughtSoFar = [...s0.fresh, ...s1.fresh];
+    const s2 = planChars({ known: KNOWN, learning: LEARNING, sheetIndex: 2, difficulty: 6, focus: [], taught: taughtSoFar });
+    expect(s2.fresh).toEqual(["到", "请", "问"]);
+    // Dropping back 6 → 5 continues from 开 起 without repeating!
+    const s3 = planChars({ known: KNOWN, learning: LEARNING, sheetIndex: 3, difficulty: 5, focus: [], taught: [...taughtSoFar, ...s2.fresh] });
+    expect(s3.fresh).toEqual(["开", "起"]);
+  });
 });
 
 describe("built-in school content", () => {

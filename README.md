@@ -43,6 +43,8 @@ GEMINI_API_KEY=...      # Gemini coloring pages (image models need billing enabl
 | `schedule install` / `schedule uninstall` | macOS background jobs: grade when photos arrive, and email the report every Sunday at 6pm |
 | `grade-fix <child> <M06-003> [--right 2,3] [--wrong 5] [--score 18/20] [--drop-focus "7+5"] [--note ...]` | Correct Claude's grade. With no options it lists the graded items with numbers |
 | `usage [--days 30] [--json]` | Claude API cost, the models that actually answered, speed and reliability, from the call log |
+| `serve [--port 3456]` | Start the local parent web UI (`127.0.0.1`) to review photos, fix grades, preview sheets, and edit levels |
+| `prune [--days 90] [--include-unmatched] [--dry-run]` | Delete archived photos older than N days to free disk space |
 | `binder [child]` | Print a binder cover and a divider for each section (curriculum steps, with Started and Mastered columns) |
 
 Run with `npm run dev -- <command>`, or `npm run build` and then `node dist/cli.js <command>`.

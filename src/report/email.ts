@@ -66,12 +66,25 @@ function usageCard(u: UsageSummary | undefined): RawHtml | string {
   </div>`;
 }
 
+/** Card listing any photos moved to data/photos/unmatched/ this week so failures aren't silently missed. */
+function unmatchedCard(week: WeekReport): RawHtml | string {
+  if (week.unmatched.length === 0) return "";
+  const rows = week.unmatched.map(
+    (u) => html`<tr><td style="${S.td}"><b>${u.filename}</b></td><td style="${S.td}">${u.reason}</td></tr>`,
+  );
+  return html`<div style="${S.card}"><h2 style="${S.h2}">Photos needing a quick look (${String(week.unmatched.length)})</h2>
+    <div style="${S.muted};margin:0 0 8px">These photos in <code>data/photos/unmatched/</code> couldn't be graded automatically. Re-snap or run <code>kidsheets review &lt;child&gt; &lt;photo&gt; --sheet &lt;CODE&gt;</code>.</div>
+    <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse">${rows}</table>
+  </div>`;
+}
+
 export function reportHtml(week: WeekReport, insights: Insights, img: (id: string) => string, usage?: UsageSummary): string {
   const byName = new Map(insights.children.map((c) => [c.name, c]));
   const body = html`<div style="max-width:680px;margin:0 auto;padding:20px 12px">
     <div style="${S.card}"><h1 style="${S.h1}">Weekly learning report</h1><div style="${S.muted}">${week.start} → ${week.end}</div><p style="font-size:15px;margin:10px 0 0">${insights.headline}</p></div>
     ${week.children.map((c) => childSection(c, byName.get(c.name), img))}
     ${insights.forParents.length ? html`<div style="${S.card}"><h2 style="${S.h2}">For you two</h2>${list(insights.forParents)}</div>` : ""}
+    ${unmatchedCard(week)}
     ${usageCard(usage)}
     <div style="${S.muted};text-align:center">Sent by kidsheets · graded from your photos · reply-all to discuss</div>
   </div>`;

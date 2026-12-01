@@ -26,22 +26,38 @@ export interface CharPlan {
   readonly fresh: readonly string[];
   /** A character from photo reviews to practice again. */
   readonly review: readonly string[];
+  /** Legacy bootstrap: characters from earlier sheets when `taught` wasn't recorded yet. */
+  readonly priorBootstrap?: readonly string[];
 }
 
 /**
  * Which characters a sheet teaches and may use. New characters walk through `learning` in order
- * (skipping ones already known); everything taught on earlier sheets counts as readable.
+ * (skipping ones already known or already taught on earlier sheets); everything taught counts as readable.
  */
-export function planChars(ctx: Pick<GenContext, "known" | "learning" | "sheetIndex" | "difficulty" | "focus">): CharPlan {
+export function planChars(ctx: Pick<GenContext, "known" | "learning" | "sheetIndex" | "difficulty" | "focus" | "taught">): CharPlan {
   const known = ctx.known?.length ? ctx.known : LADDER_CHARS;
   const knownSet = new Set(known);
   const queue = (ctx.learning ?? []).filter((c) => !knownSet.has(c) && hasStrokes(c));
   const perSheet = ctx.difficulty <= 5 ? 2 : 3;
-  const start = ctx.sheetIndex * perSheet;
-  const fresh = queue.slice(start, start + perSheet);
-  const allowed = new Set([...known, ...queue.slice(0, start + fresh.length)]);
+  // Prefer persisted taught characters so difficulty changes (2 ↔ 3 per sheet) never skip or repeat;
+  // fall back to sheetIndex * perSheet for legacy progress files or direct calls without `taught`.
+  const useTaught = ctx.taught !== undefined && (ctx.taught.length > 0 || ctx.sheetIndex === 0);
+  let prior: readonly string[];
+  let fresh: readonly string[];
+  let priorBootstrap: readonly string[] | undefined;
+  if (useTaught) {
+    const taughtSet = new Set(ctx.taught);
+    prior = ctx.taught!;
+    fresh = queue.filter((c) => !taughtSet.has(c)).slice(0, perSheet);
+  } else {
+    const start = ctx.sheetIndex * perSheet;
+    prior = queue.slice(0, start);
+    fresh = queue.slice(start, start + perSheet);
+    if (prior.length) priorBootstrap = prior;
+  }
+  const allowed = new Set([...known, ...prior, ...fresh]);
   const review = ctx.focus.filter((c) => allowed.has(c) && !fresh.includes(c) && hasStrokes(c)).slice(0, 1);
-  return { allowed, fresh, review };
+  return { allowed, fresh, review, ...(priorBootstrap ? { priorBootstrap } : {}) };
 }
 
 export const unknownChars = (text: string, allowed: ReadonlySet<string>): string[] => hanChars(text).filter((c) => !allowed.has(c));
@@ -218,6 +234,8 @@ export async function wordsSheet(ctx: GenContext): Promise<readonly Sheet[]> {
       ],
       parentNote: "Watch the stroke order on the first one. Count 组词 as right for any real word with the character.",
       targetMinutes: 10,
+      taught: plan.fresh.length ? [...plan.fresh] : undefined,
+      taughtPrior: plan.priorBootstrap,
     });
   }
 

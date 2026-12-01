@@ -126,6 +126,24 @@ describe("claudeJson", () => {
     expect(seen[0]).toMatchObject({ model: "claude-opus-5-5", fallbacks: "default", output_config: { format: { type: "json_schema" } } });
   });
 
+  it("tiers models by purpose (Haiku for identify, Sonnet for text/insights, Opus for grade)", async () => {
+    const seen: { model?: string }[] = [];
+    const client = stub({ stop_reason: "end_turn", content: [{ type: "text", text: '{"ok":true}' }] }, seen as unknown[]);
+    const base = { system: "s", parts: [{ type: "text" as const, text: "hi" }], schema: { type: "object" }, parse };
+    await claudeJson(client, { ...base, purpose: "identify" });
+    await claudeJson(client, { ...base, purpose: "text" });
+    await claudeJson(client, { ...base, purpose: "insights" });
+    await claudeJson(client, { ...base, purpose: "grade" });
+    await claudeJson(client, { ...base, purpose: "identify", model: "claude-opus-5-5" });
+    expect(seen.map((s) => s.model)).toEqual([
+      "claude-haiku-5-5",
+      "claude-sonnet-5-5",
+      "claude-sonnet-5-5",
+      "claude-opus-5-5",
+      "claude-opus-5-5",
+    ]);
+  });
+
   it("raises on refusal, truncation and bad JSON", async () => {
     const req = { system: "s", parts: [{ type: "text" as const, text: "x" }], schema: {}, parse };
     await expect(claudeJson(stub({ stop_reason: "refusal", stop_details: { category: "cyber" }, content: [] }), req)).rejects.toThrow(/declined/);

@@ -21,6 +21,7 @@ h3.sub, .sec h3 { font-size: 13pt; margin: 10px 0 4px; color: var(--accent); }
 /* Binder tab + Kumon-style header */
 .hdr-row { display:flex; gap:8px; align-items:stretch; }
 .hdr-row .hdr { flex:1; }
+.hdr-qr { width:0.62in; height:0.62in; flex:none; align-self:center; border:1px solid #ddd; border-radius:4px; }
 .btab { background: var(--tab); color:#fff; border-radius:8px; padding:4px 10px; min-width:1.25in; display:flex; flex-direction:column; justify-content:center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .btab-sec { font-size:9pt; font-weight:700; letter-spacing:0.02em; }
 .btab-no { font-size:19pt; font-weight:700; font-family: ui-monospace, Menlo, monospace; line-height:1.1; }

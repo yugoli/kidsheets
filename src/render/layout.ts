@@ -1,6 +1,7 @@
 import { html, raw, type RawHtml } from "../core/html.js";
 import type { ChildRef, Sheet } from "../core/schema.js";
 import { binderNumber, SECTIONS, sectionLabel } from "../curriculum/binder.js";
+import { sheetQrSvg } from "../qr.js";
 import { BW_CSS, BW_FONT_LINK, CSS, FONT_LINK } from "./styles.js";
 
 export type Paper = "letter" | "a4";
@@ -49,7 +50,7 @@ export function sheetHeader(child: ChildRef, sheet: Sheet, date: string): RawHtm
       <div><div class="lbl">Date</div><div class="f">${date}</div></div>
       <div><div class="lbl">Time${sheet.targetMinutes ? html` (goal ${sheet.targetMinutes}m)` : ""}</div><div class="f">&nbsp;&nbsp;:&nbsp;&nbsp;&nbsp;&nbsp;→&nbsp;&nbsp;&nbsp;&nbsp;:</div></div>
       <div><div class="lbl">Score</div><div class="f">${sheet.scoreTotal ? html`&nbsp;&nbsp;&nbsp;&nbsp;/ ${sheet.scoreTotal}` : html`⭐ ⭐ ⭐`}</div></div>
-    </div></div>
+    </div>${sheetQrSvg(child.id, sheet.code)}</div>
     <div class="meta"><span>${SUBJECT_ICON[sheet.subject] ?? ""} ${sheet.subject.toUpperCase()}</span><span>sheet ${sheet.code} · kid:${child.id}</span></div>`;
 }
 
