@@ -59,7 +59,9 @@ program
   .option("--html", "also save the HTML")
   .option("--dry-run", "list sheets without writing anything")
   .option("--redo", "regenerate sheets already made for these dates (keeps sheet numbers)")
-  .action((o) => runGenerate({ config: g().config, dataDir: g().data, child: o.child, days: Number(o.days), start: o.start, subjects: o.subjects, html: o.html, dryRun: o.dryRun, redo: o.redo }));
+  .action(async (o) => {
+    await runGenerate({ config: g().config, dataDir: g().data, child: o.child, days: Number(o.days), start: o.start, subjects: o.subjects, html: o.html, dryRun: o.dryRun, redo: o.redo });
+  });
 
 program
   .command("review <child> <photos...>")
@@ -128,13 +130,20 @@ program
 
 program
   .command("serve")
-  .description("start the local parent web UI (review photos, click-to-fix grades, preview sheets, edit levels)")
+  .description("start the parent web UI (review photos, snap/upload sheets, fix grades, generate PDFs, edit levels)")
   .option("-p, --port <port>", "port to listen on", "3456")
-  .option("--host <host>", "host to bind (default 127.0.0.1)", "127.0.0.1")
-  .action((o) => runServe({ config: g().config, dataDir: g().data, port: Number(o.port), host: o.host }));
+  .option("--host <host>", "host to bind (default 127.0.0.1; use 0.0.0.0 with STUDIO_PASSCODE for home Wi-Fi)", "127.0.0.1")
+  .option("--allow-no-auth", "allow binding to a non-localhost address without STUDIO_PASSCODE (not recommended)")
+  .action((o) => runServe({ config: g().config, dataDir: g().data, port: Number(o.port), host: o.host, allowNoAuth: o.allowNoAuth }));
 
 const schedule = program.command("schedule").description("background jobs on this Mac (launchd)");
-schedule.command("install").description("auto-grade on new photos + Sunday 6pm report email").action(() => runScheduleInstall({ config: g().config, dataDir: g().data }));
+schedule
+  .command("install")
+  .description("auto-grade on new photos + Sunday 6pm report email + always-on web studio")
+  .option("--no-serve", "do not install the always-on web studio agent")
+  .option("-p, --port <port>", "web studio port", "3456")
+  .option("--host <host>", "web studio host (defaults to 0.0.0.0 when STUDIO_PASSCODE is set, else 127.0.0.1)")
+  .action((o) => runScheduleInstall({ config: g().config, dataDir: g().data, serve: o.serve, port: Number(o.port), host: o.host }));
 schedule.command("uninstall").description("remove the background jobs").action(() => runScheduleUninstall());
 
 program

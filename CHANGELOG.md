@@ -2,6 +2,13 @@
 
 All notable changes to `kidsheets` are documented here.
 
+## 2026-12-01 — Home Server & Co-Parent Mode (Tier 2)
+- **Passcode auth & LAN safety** (`src/web/auth.ts`, `src/commands/serve.ts`, `.env.example`): set `STUDIO_PASSCODE` in `.env` to protect the web UI with a 30-day HttpOnly HMAC-signed session cookie (`GET /login`, `POST /api/login`, `POST /api/logout`). Binding to a non-localhost address (`--host 0.0.0.0`) refuses to start without a passcode unless `--allow-no-auth` is explicitly passed.
+- **Phone camera upload & instant grading** (`POST /api/upload`, `src/web/ui.ts`): new **📷 Snap / Upload** button in the studio header opens the phone camera or roll, resizes images to 1600px JPEG client-side, and grades immediately (with duplicate detection and unmatched fallback).
+- **Generate & AirPrint PDFs from the browser** (`POST /api/generate`, `GET /api/pdf/:child/:file`, `src/web/ui.ts`): generate 1/3/5-day packets directly from the **Kids & Sheets** tab and tap any recent PDF link to open/AirPrint from a phone or iPad.
+- **Cross-process + in-process write lock** (`src/core/lock.ts`, `src/web/server.ts`, `src/commands/grade.ts`): shared stale-aware file lock + async mutex serializes concurrent parent edits cleanly without colliding with `launchd` grading.
+- **Always-on web studio in `schedule install`** (`src/commands/schedule.ts`, `src/cli.ts`): installs `com.kidsheets.serve` (`RunAtLoad` + `KeepAlive`, binding to `0.0.0.0` automatically when `STUDIO_PASSCODE` is set) alongside `com.kidsheets.grade` and `com.kidsheets.report`.
+
 ## 2026-11-30 — Quality, Cost, Local Studio UI & Storage Hygiene
 
 ### Bug fixes & correctness

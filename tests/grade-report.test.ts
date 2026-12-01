@@ -254,11 +254,12 @@ describe("weekly report", () => {
 });
 
 describe("launchd plist", () => {
-  it("escapes values and includes watch path + weekly schedule", () => {
-    const xml = plist({ label: "x", args: ["/node", "a&b"], cwd: "/c", log: "/l", watch: ["/in box"], weekly: { weekday: 0, hour: 18, minute: 0 } });
+  it("escapes values and includes watch path, weekly schedule, and keepAlive", () => {
+    const xml = plist({ label: "x", args: ["/node", "a&b"], cwd: "/c", log: "/l", watch: ["/in box"], weekly: { weekday: 0, hour: 18, minute: 0 }, keepAlive: true });
     expect(xml).toContain("<string>a&amp;b</string>");
     expect(xml).toContain("<key>WatchPaths</key><array><string>/in box</string></array>");
     expect(xml).toContain("<key>Hour</key><integer>18</integer>");
+    expect(xml).toContain("<key>RunAtLoad</key><true/><key>KeepAlive</key><true/>");
   });
 });
 

@@ -40,10 +40,11 @@ GEMINI_API_KEY=...      # Gemini coloring pages (image models need billing enabl
 | `advance <child> <subject>` | Move up one level on the ladder |
 | `grade [--inbox DIR]` | Grade every new photo in the inbox: read the sheet code, grade it, give feedback, auto-adjust |
 | `report [--end DATE] [--send] [--to a,b]` | Weekly report with charts, insights and adjustments, as a PDF; `--send` emails it |
-| `schedule install` / `schedule uninstall` | macOS background jobs: grade when photos arrive, and email the report every Sunday at 6pm |
+| `schedule install [--no-serve] [--port 3456] [--host 0.0.0.0]` | macOS background jobs: auto-grade on new photos, Sunday 6pm email report, and always-on web studio |
+| `schedule uninstall` | Remove all macOS background jobs |
 | `grade-fix <child> <M06-003> [--right 2,3] [--wrong 5] [--score 18/20] [--drop-focus "7+5"] [--note ...]` | Correct Claude's grade. With no options it lists the graded items with numbers |
 | `usage [--days 30] [--json]` | Claude API cost, the models that actually answered, speed and reliability, from the call log |
-| `serve [--port 3456]` | Start the local parent web UI (`127.0.0.1`) to review photos, fix grades, preview sheets, and edit levels |
+| `serve [--port 3456] [--host 127.0.0.1]` | Start the parent web UI (snap/upload photos, fix grades, generate/download PDFs, edit levels). Set `STUDIO_PASSCODE` in `.env` with `--host 0.0.0.0` for home Wi-Fi |
 | `prune [--days 90] [--include-unmatched] [--dry-run]` | Delete archived photos older than N days to free disk space |
 | `binder [child]` | Print a binder cover and a divider for each section (curriculum steps, with Started and Mastered columns) |
 

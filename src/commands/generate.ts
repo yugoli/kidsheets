@@ -39,7 +39,14 @@ function pickChildren(config: FamilyConfig, id?: string) {
   return [child];
 }
 
-export async function runGenerate(opts: GenerateOptions): Promise<void> {
+export interface GeneratedPacket {
+  readonly childId: string;
+  readonly pdfPath: string;
+  readonly sheets: number;
+  readonly warnings: readonly string[];
+}
+
+export async function runGenerate(opts: GenerateOptions): Promise<GeneratedPacket[]> {
   if (!Number.isInteger(opts.days) || opts.days < 1 || opts.days > 31) throw new Error("--days must be 1-31");
   const start = opts.start ?? today();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) throw new Error("--start must be YYYY-MM-DD");
@@ -49,6 +56,7 @@ export async function runGenerate(opts: GenerateOptions): Promise<void> {
   const subjects = parseSubjects(opts.subjects);
   let progress = await store.load();
   const renderer = opts.dryRun ? undefined : await createPdfRenderer();
+  const results: GeneratedPacket[] = [];
 
   try {
     for (const child of pickChildren(config, opts.child)) {
@@ -92,8 +100,10 @@ export async function runGenerate(opts: GenerateOptions): Promise<void> {
       await Promise.all(made.filter((r) => !kept.has(r.code)).map((r) => store.deleteSheet(child.id, r.code)));
       progress = packet.progress;
       await store.save(progress);
+      results.push({ childId: child.id, pdfPath: `${base}.pdf`, sheets: packet.sheets.length, warnings: packet.warnings });
     }
   } finally {
     await renderer?.close();
   }
+  return results;
 }

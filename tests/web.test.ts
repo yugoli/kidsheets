@@ -3,8 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { MessagesClient } from "../src/ai/claude.js";
+import { runServe } from "../src/commands/serve.js";
 import { recordReview } from "../src/grading.js";
 import { createProgressStore, subjectProgress } from "../src/progress/store.js";
+import { isLoopbackHost, verifyPasscode, verifySessionToken } from "../src/web/auth.js";
 import { createWebHandler, safeSubpath } from "../src/web/server.js";
 
 describe("local web UI (kidsheets serve)", () => {
@@ -179,4 +181,122 @@ output: { dir: ${JSON.stringify(join(root, "out"))} }
     expect((JSON.parse(String(pruneRes.body)) as { files: number }).files).toBeGreaterThanOrEqual(1);
     expect((await get("/api/does-not-exist")).status).toBe(404);
   });
+
+  it("enforces passcode login, blocks unsafe 0.0.0.0 without passcode, and supports upload + PDF generation", async () => {
+    const root = await mkdtemp(join(tmpdir(), "ks-web-t2-"));
+    const configPath = join(root, "family.yaml");
+    const dataDir = join(root, "data");
+    const inboxDir = join(root, "inbox");
+    await writeFile(
+      configPath,
+      `children:
+  - id: sam
+    name: Sam
+    age: 6
+    subjects:
+      math: { level: M-ADD10, difficulty: 5, style: kumon }
+output: { dir: ${JSON.stringify(join(root, "out"))}, answerKeys: false }
+review: { inbox: ${JSON.stringify(inboxDir)} }
+ai: { text: false, images: false }
+`,
+    );
+
+    // Guardrail: refuses LAN bind without STUDIO_PASSCODE
+    expect(isLoopbackHost("127.0.0.1")).toBe(true);
+    expect(isLoopbackHost("0.0.0.0")).toBe(false);
+    expect(verifyPasscode("secret", "secret")).toBe(true);
+    expect(verifyPasscode("wrong", "secret")).toBe(false);
+    expect(verifySessionToken("bad", "secret")).toBe(false);
+    await expect(runServe({ config: configPath, dataDir, port: 3456, host: "0.0.0.0", passcode: "" })).rejects.toThrow(/STUDIO_PASSCODE/);
+
+    let claudeCalls = 0;
+    const replies = [
+      { sheetCode: "M-ADD10 · 001", childId: "sam" }, // identify uploaded sheet (header strip)
+      {
+        sheetCode: "M-ADD10 · 001",
+        correct: 9,
+        total: 10,
+        minutes: 6,
+        items: [],
+        strengths: ["fast"],
+        struggles: [],
+        focusAdd: ["7+2"],
+        focusMastered: [],
+        handwriting: "neat",
+        stars: 3,
+        kidFeedback: "Sam, super effort today!",
+        parentSummary: "Strong addition work.",
+        difficultyChange: 0,
+        advanceLevel: false,
+        confidence: "high",
+      },
+    ];
+    const stubClient = {
+      beta: { messages: { create: async () => ({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(replies[claudeCalls++]) }] }) } },
+    } as unknown as MessagesClient;
+
+    const handle = createWebHandler({ configPath, dataDir, passcode: "family-pin", client: stubClient });
+
+    // Unauthenticated requests are blocked (except /health and /login)
+    expect((await handle({ method: "GET", url: "/health" })).status).toBe(200);
+    expect((await handle({ method: "GET", url: "/" })).status).toBe(302);
+    expect((await handle({ method: "GET", url: "/login" })).status).toBe(200);
+    expect((await handle({ method: "GET", url: "/api/state" })).status).toBe(401);
+
+    // Wrong passcode rejected, right passcode issues HttpOnly cookie
+    expect((await handle({ method: "POST", url: "/api/login", body: { passcode: "nope" } })).status).toBe(401);
+    const login = await handle({ method: "POST", url: "/api/login", body: { passcode: "family-pin" } });
+    expect(login.status).toBe(200);
+    const cookie = login.headers["Set-Cookie"]!.split(";")[0]!;
+    expect(cookie).toMatch(/^ks_session=/);
+
+    const authedGet = (url: string) => handle({ method: "GET", url, cookies: cookie });
+    const authedPost = (url: string, body: unknown) => handle({ method: "POST", url, body, cookies: cookie });
+
+    expect((await authedGet("/api/state")).status).toBe(200);
+
+    // Generate PDF via API & download it
+    const genRes = await authedPost("/api/generate", { childId: "sam", days: 1, start: "2026-12-01" });
+    expect(genRes.status).toBe(200);
+    const genBody = JSON.parse(String(genRes.body)) as { filename: string; pdfUrl: string; sheets: number };
+    expect(genBody.filename).toBe("2026-12-01.pdf");
+    expect(genBody.sheets).toBe(1);
+    const pdfRes = await authedGet(genBody.pdfUrl);
+    expect(pdfRes.status).toBe(200);
+    expect(pdfRes.headers["Content-Type"]).toBe("application/pdf");
+    expect((pdfRes.body as Buffer).subarray(0, 5).toString()).toBe("%PDF-");
+    expect((await authedGet("/api/pdf/sam/..%2Fsecret.pdf")).status).toBe(400);
+
+    // State lists generated PDF for easy phone AirPrint
+    const state = JSON.parse(String((await authedGet("/api/state")).body)) as { authEnabled: boolean; children: { pdfs: { filename: string }[] }[] };
+    expect(state.authEnabled).toBe(true);
+    expect(state.children[0]!.pdfs.map((p) => p.filename)).toContain("2026-12-01.pdf");
+
+    // Upload phone photo: grades immediately, then duplicate is skipped with 0 extra Claude calls
+    const jpegB64 = (await readFile(join(import.meta.dirname, "fixtures", "blank-portrait.jpg"))).toString("base64");
+    const up1 = await authedPost("/api/upload", { filename: "IMG_001.jpg", dataBase64: `data:image/jpeg;base64,${jpegB64}`, gradeNow: true });
+    expect(up1.status).toBe(200);
+    expect(JSON.parse(String(up1.body))).toMatchObject({ status: "graded", binderNo: "M06-001", correct: 9, total: 10 });
+    const callsAfterFirst = claudeCalls;
+    const upDup = await authedPost("/api/upload", { filename: "IMG_001.jpg", dataBase64: jpegB64, gradeNow: true });
+    expect(JSON.parse(String(upDup.body))).toMatchObject({ status: "duplicate", code: "M-ADD10 · 001" });
+    expect(claudeCalls).toBe(callsAfterFirst);
+
+    // Queue-only upload drops file in review.inbox
+    const upQueue = await authedPost("/api/upload", { filename: "later.jpg", dataBase64: jpegB64, gradeNow: false });
+    expect(JSON.parse(String(upQueue.body)).status).toBe("queued");
+    expect((await readdir(inboxDir)).length).toBe(1);
+
+    // Concurrent writes serialize cleanly under the write lock
+    const [rA, rB] = await Promise.all([
+      authedPost("/api/subject", { childId: "sam", subject: "math", difficulty: 6 }),
+      authedPost("/api/focus/drop", { childId: "sam", subject: "math", token: "7+2" }),
+    ]);
+    expect(rA.status).toBe(200);
+    expect(rB.status).toBe(200);
+
+    // Logout clears cookie
+    const logout = await authedPost("/api/logout", {});
+    expect(logout.headers["Set-Cookie"]).toContain("Max-Age=0");
+  }, 30_000);
 });

@@ -129,7 +129,10 @@ export function renderWebUi(): string {
     <button class="tab" data-tab="usage">Usage &amp; Storage</button>
   </nav>
   <div class="spacer"></div>
+  <input type="file" id="upload-input" accept="image/*" capture="environment" multiple style="display:none">
+  <button class="btn btn-primary btn-sm" id="upload-btn">📷 Snap / Upload</button>
   <button class="btn btn-sm" id="refresh-btn">Refresh</button>
+  <button class="btn btn-sm" id="logout-btn" style="display:none">Sign out</button>
 </header>
 
 <main>
@@ -201,9 +204,40 @@ function toast(msg) {
 
 async function api(url, body) {
   const res = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
+  if (res.status === 401) { location.href = "/login"; throw new Error("Sign in required"); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
   return data;
+}
+
+/** Resize camera photos to max 1600px JPEG on the phone/browser when supported; falls back to raw base64 (e.g. HEIC on desktop). */
+function readUploadFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read file"));
+    reader.onload = () => {
+      const rawUrl = String(reader.result || "");
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxEdge = 1600;
+          const scale = Math.min(1, maxEdge / Math.max(img.width, img.height));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = w; canvas.height = h;
+          canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+          const jpg = canvas.toDataURL("image/jpeg", 0.82);
+          resolve({ filename: file.name.replace(/\.[^.]+$/, "") + ".jpg", dataBase64: jpg });
+        } catch {
+          resolve({ filename: file.name, dataBase64: rawUrl });
+        }
+      };
+      img.onerror = () => resolve({ filename: file.name, dataBase64: rawUrl });
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 function zoomPhoto(src) {
@@ -230,6 +264,7 @@ document.querySelectorAll(".tab").forEach((btn) => {
 async function loadState() {
   STATE = await api("/api/state");
   populateFilters();
+  $("logout-btn").style.display = STATE.authEnabled ? "inline-flex" : "none";
   const badge = $("unm-badge");
   badge.textContent = String(STATE.unmatched.length);
   badge.style.display = STATE.unmatched.length ? "inline-flex" : "none";
@@ -472,13 +507,22 @@ function renderKids() {
         + '<button class="btn btn-sm" data-preview="' + esc(c.id) + '|' + esc(s.subject) + '">Preview sheet</button>'
         + '</td></tr>';
     }).join("");
+    const pdfLinks = (c.pdfs || []).length
+      ? '<div class="fix-row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><span class="muted" style="font-size:12px">Recent PDFs (tap to print/save):</span> '
+        + c.pdfs.map((p) => '<a class="btn btn-sm" href="' + esc(p.url) + '" target="_blank" rel="noopener" style="text-decoration:none">📄 ' + esc(p.filename) + '</a>').join(" ")
+        + '</div>'
+      : '';
     return '<div class="card kid-card">'
       + '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">'
       + '<h2 style="margin:0">' + esc(c.name) + ' <span class="muted" style="font-weight:400;font-size:14px">age ' + c.age + (c.reads ? '' : ' · pre-reader') + '</span></h2>'
       + '<div class="spacer"></div>'
-      + '<button class="btn btn-sm" data-preview-day="' + esc(c.id) + '">Preview full day</button>'
+      + '<select id="gen-days-' + esc(c.id) + '" style="border:1px solid var(--line);border-radius:7px;padding:4px 7px;font:inherit"><option value="1">1 day</option><option value="3">3 days</option><option value="5" selected>5 days</option></select>'
+      + '<label class="muted" style="font-size:12px;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="gen-redo-' + esc(c.id) + '"> redo</label>'
+      + '<button class="btn btn-primary btn-sm" data-gen-pdf="' + esc(c.id) + '">Generate PDF</button>'
+      + '<button class="btn btn-sm" data-preview-day="' + esc(c.id) + '">Preview day</button>'
       + '</div>'
       + '<div class="table-scroll"><table class="sub-table"><thead><tr><th>Subject</th><th>Level</th><th>Difficulty</th><th>Style</th><th>/day</th><th>Status &amp; Focus</th><th>Actions</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+      + pdfLinks
       + '</div>';
   }).join("");
 
@@ -521,6 +565,24 @@ function renderKids() {
     btn.onclick = () => {
       const childId = btn.dataset.previewDay;
       openPreview("/api/preview?child=" + encodeURIComponent(childId), childId + " · next day's packet");
+    };
+  });
+  document.querySelectorAll("[data-gen-pdf]").forEach((btn) => {
+    btn.onclick = async () => {
+      const childId = btn.dataset.genPdf;
+      const days = Number($("gen-days-" + childId).value);
+      const redo = $("gen-redo-" + childId).checked;
+      btn.disabled = true; btn.textContent = "Generating…";
+      try {
+        const res = await api("/api/generate", { childId, days, redo });
+        toast("Generated " + res.sheets + " sheet(s): " + res.filename);
+        await loadState();
+        window.open(res.pdfUrl, "_blank", "noopener");
+      } catch (e) {
+        toast("Error: " + e.message);
+      } finally {
+        btn.disabled = false; btn.textContent = "Generate PDF";
+      }
     };
   });
 }
@@ -574,6 +636,40 @@ function renderUsage() {
 ["f-child", "f-subject", "f-flag"].forEach((id) => { $(id).onchange = renderReviews; });
 $("f-search").oninput = renderReviews;
 $("refresh-btn").onclick = () => loadState().then(() => toast("Refreshed"));
+$("logout-btn").onclick = async () => { await api("/api/logout", {}); location.href = "/login"; };
+$("upload-btn").onclick = () => $("upload-input").click();
+$("upload-input").onchange = async (e) => {
+  const files = [...(e.target.files || [])];
+  e.target.value = "";
+  if (!files.length) return;
+  const btn = $("upload-btn");
+  btn.disabled = true;
+  let graded = 0, unmatched = 0, queued = 0, dupes = 0;
+  try {
+    for (let i = 0; i < files.length; i++) {
+      btn.textContent = "Grading " + (i + 1) + "/" + files.length + "…";
+      const payload = await readUploadFile(files[i]);
+      const res = await api("/api/upload", { ...payload, gradeNow: true });
+      if (res.status === "graded") { graded++; selectedKey = res.childId + "|" + res.code; }
+      else if (res.status === "unmatched") unmatched++;
+      else if (res.status === "duplicate") dupes++;
+      else if (res.status === "queued") queued++;
+    }
+    const parts = [];
+    if (graded) parts.push(graded + " graded");
+    if (unmatched) parts.push(unmatched + " unmatched");
+    if (queued) parts.push(queued + " saved to inbox");
+    if (dupes) parts.push(dupes + " duplicate skipped");
+    toast(parts.join(" · ") || "Done");
+    await loadState();
+    if (!graded && unmatched) document.querySelector('[data-tab="unmatched"]').click();
+  } catch (err) {
+    toast("Upload failed: " + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "📷 Snap / Upload";
+  }
+};
 loadState().catch((e) => { $("rev-detail").textContent = "Failed to load: " + e.message; });
 </script>
 </body>
