@@ -64,7 +64,7 @@ export const REVIEW_JSON_SCHEMA = {
 } as const;
 
 export const FOCUS_RULES = `Focus tokens (exact formats, only for things the child got wrong or wrote poorly):
-- math facts: "7+5" or "12-4" (no spaces, no answer); math reasoning problem types: "kind:<type>" where type is one of ${REASONING_KINDS.join(", ")}
+- math facts: "7+5", "12-4", "6x7", or "56/7" (no spaces, no answer); math reasoning problem types: "kind:<type>" where type is one of ${REASONING_KINDS.join(", ")}
 - reading: a single letter for a shaky/reversed letter ("b", "d"), or a whole word for a missed sight/CVC word ("said")
 - chinese: the single character ("我")
 - science / philosophy / coloring: leave focusAdd empty`;

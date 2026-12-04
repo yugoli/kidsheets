@@ -48,7 +48,7 @@ export interface GradeOptions {
 /** One grader at a time (launchd can fire again while a batch is running). */
 export async function withLock<T>(dataDir: string, fn: () => Promise<T>): Promise<T | undefined> {
   const result = await withFileLock(join(dataDir, ".grade.lock"), fn, { label: "grading" });
-  if (result === undefined) log.info("Another grading run is in progress — skipping.");
+  if (result === undefined && process.stdout.isTTY) log.info("Another grading run is in progress — skipping.");
   return result;
 }
 
@@ -105,7 +105,7 @@ export async function runGrade(opts: GradeOptions): Promise<void> {
     await waitForSettled(inbox);
     const photos = await listInbox(inbox);
     if (photos.length === 0) {
-      log.info(`No new photos in ${inbox}`);
+      if (process.stdout.isTTY) log.info(`No new photos in ${inbox}`);
       return;
     }
     const client = opts.client ?? claudeClientOrUndefined();

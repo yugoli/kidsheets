@@ -2,7 +2,7 @@ import { mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { runGenerate } from "../src/commands/generate.js";
+import { runGenerate, today } from "../src/commands/generate.js";
 import { runFeedbackImport } from "../src/commands/review.js";
 import { runSet } from "../src/commands/manage.js";
 import { runReport } from "../src/commands/report.js";
@@ -73,11 +73,12 @@ ai: { text: false, images: false }
     expect(adjustments).toHaveLength(1);
     expect(adjustments[0]).toMatchObject({ childId: "sam", subject: "math", applied: true, to: { difficulty: 4 } });
 
-    await runReport({ config, dataDir, end: "2026-12-02" });
-    const report = await readFile(join(out, "reports", "2026-12-02.html"), "utf8");
+    const reportEnd = today();
+    await runReport({ config, dataDir, end: reportEnd });
+    const report = await readFile(join(out, "reports", `${reportEnd}.html`), "utf8");
     expect(report).toContain("Weekly learning report");
     expect(report).toContain("data:image/png;base64,");
     expect(report).toMatch(/M-ADD10 d5 → <b>M-ADD10 d4<\/b>/);
-    expect((await readFile(join(out, "reports", "2026-12-02.pdf"))).subarray(0, 5).toString()).toBe("%PDF-");
+    expect((await readFile(join(out, "reports", `${reportEnd}.pdf`))).subarray(0, 5).toString()).toBe("%PDF-");
   }, 180_000);
 });

@@ -1,5 +1,6 @@
 import { scale } from "../../core/difficulty.js";
 import type { Rng } from "../../core/rng.js";
+import { addTime, formatTime } from "./advanced.js";
 
 /**
  * Russian-math-style reasoning problems: short word problems, balances, patterns and
@@ -224,6 +225,126 @@ const thinkBackwards: Template = (o) => {
   };
 };
 
+const equalShare: Template = (o) => {
+  const { rng } = o;
+  const [n1] = twoNames(rng);
+  const [, , many] = rng.pick(THINGS);
+  const groups = rng.int(2, 5);
+  const each = rng.int(2, Math.max(3, Math.min(9, Math.floor(o.max / groups))));
+  if (rng.chance(0.5)) {
+    return {
+      kind: "equal-share",
+      text: `${n1} has ${groups * each} ${many} to share equally among ${groups} friends. How many ${many} does each friend get?`,
+      answer: each,
+      work: true,
+    };
+  }
+  return {
+    kind: "equal-share",
+    text: `Each box holds ${each} ${many}. ${n1} fills ${groups} boxes. How many ${many} are there in all?`,
+    answer: groups * each,
+    work: true,
+  };
+};
+
+const moneyPuzzle: Template = (o) => {
+  const { rng } = o;
+  const [n1] = twoNames(rng);
+  if (rng.chance(0.5)) {
+    const q = rng.int(1, 3);
+    const d = rng.int(1, 4);
+    const qWord = q === 1 ? "quarter" : "quarters";
+    const dWord = d === 1 ? "dime" : "dimes";
+    return {
+      kind: "money-puzzle",
+      text: `${n1} has ${q} ${qWord} (25¢) and ${d} ${dWord} (10¢). How many cents does ${n1} have in all?`,
+      answer: q * 25 + d * 10,
+      work: true,
+    };
+  }
+  const p1 = rng.pick([5, 10, 15, 20, 25]);
+  const p2 = rng.pick([5, 10, 15]);
+  const qty = rng.int(2, 3);
+  return {
+    kind: "money-puzzle",
+    text: `A pencil costs ${p1}¢ and an eraser costs ${p2}¢. ${n1} buys ${qty} pencils and 1 eraser. How many cents does ${n1} spend?`,
+    answer: qty * p1 + p2,
+    work: true,
+  };
+};
+
+const elapsedTime: Template = (o) => {
+  const { rng } = o;
+  const activity = rng.pick(["Soccer practice", "Piano lesson", "Art class", "Story time", "Bike ride"]);
+  const h = rng.int(1, 11);
+  const m = rng.pick([0, 5, 10, 15, 20, 25, 30, 35, 40, 45]);
+  const dur = rng.pick([15, 20, 25, 30, 35, 40, 45]);
+  const end = addTime(h, m, dur);
+  return {
+    kind: "elapsed-time",
+    text: `${activity} starts at ${formatTime(h, m)} and lasts ${dur} minutes. What time does it end?`,
+    answer: formatTime(end.hour, end.minute),
+    work: true,
+  };
+};
+
+const balanceSystem: Template = (o) => {
+  const { rng } = o;
+  const [f1, f2] = rng.sample(FRUIT, 2) as [string, string];
+  const hi = Math.max(4, Math.min(15, Math.floor(o.max / 3)));
+  const x = rng.int(2, hi);
+  let y = rng.int(1, hi);
+  if (y === x) y = x + 1;
+  return {
+    kind: "balance-system",
+    text: `Two scales balance: ${f1} + ${f2} = ${x + y}, and ${f1} + ${f1} + ${f2} = ${2 * x + y}. How much is one ${f1}?`,
+    answer: x,
+    work: true,
+  };
+};
+
+const gridPerimeter: Template = (o) => {
+  const { rng } = o;
+  if (rng.chance(0.5)) {
+    const l = rng.int(4, Math.max(6, Math.min(12, Math.floor(o.max / 4))));
+    const w = rng.int(2, l - 1);
+    return {
+      kind: "grid-perimeter",
+      text: `A rectangular garden is ${l} steps long and ${w} steps wide. How many steps is it all the way around?`,
+      answer: 2 * (l + w),
+      work: true,
+    };
+  }
+  const s = rng.int(3, Math.max(5, Math.min(12, Math.floor(o.max / 4))));
+  return {
+    kind: "grid-perimeter",
+    text: `A square sandbox measures ${4 * s} feet all the way around. How long is one side?`,
+    answer: s,
+    work: true,
+  };
+};
+
+const venn: Template = (o) => {
+  const { rng } = o;
+  const [a, b] = rng.pick([
+    ["soccer", "swimming"],
+    ["cats", "dogs"],
+    ["apples", "bananas"],
+    ["drawing", "music"],
+  ] as const);
+  const cap = Math.max(4, Math.min(10, Math.floor(o.max / 4)));
+  const both = rng.int(2, cap);
+  const onlyA = rng.int(2, cap);
+  const onlyB = rng.int(2, cap);
+  const total = onlyA + onlyB + both;
+  return {
+    kind: "venn",
+    text: `In a club of ${total} kids, ${onlyA + both} like ${a} and ${onlyB + both} like ${b}. Every kid likes at least one. How many kids like BOTH?`,
+    answer: both,
+    work: true,
+  };
+};
+
 /** [kind, template, minimum difficulty]. Kind names match ReasoningProblem.kind. */
 const TEMPLATES: ReadonlyArray<readonly [string, Template, number]> = [
   ["join", join, 1],
@@ -236,9 +357,15 @@ const TEMPLATES: ReadonlyArray<readonly [string, Template, number]> = [
   ["logic-order", orderLogic, 5],
   ["number-line", jumps, 5],
   ["two-step", twoStep, 6],
+  ["equal-share", equalShare, 6],
   ["legs", legs, 7],
+  ["money-puzzle", moneyPuzzle, 7],
+  ["elapsed-time", elapsedTime, 7],
   ["balance-two", balanceTwo, 8],
+  ["balance-system", balanceSystem, 8],
+  ["grid-perimeter", gridPerimeter, 8],
   ["backwards", thinkBackwards, 9],
+  ["venn", venn, 9],
 ];
 
 export const REASONING_KINDS: readonly string[] = TEMPLATES.map(([k]) => k);

@@ -3,6 +3,7 @@ import type { Sheet } from "../../core/schema.js";
 import { choiceRow, emojiGroup, workBox } from "../../render/components.js";
 import { sheetCode, type GenContext, type Generator } from "../types.js";
 import { arithSheet, bondsSheet, compareSheet, countSheet, digitsSheet, groupsSheet, sequenceSheet, twoDigitSheet } from "./drills.js";
+import { divSheet, fractionSheet, moneySheet, multSheet, threeDigitSheet, timeSheet } from "./advanced-sheets.js";
 import { reasoningProblems } from "./reasoning.js";
 import { splitSheet } from "./split-sheet.js";
 import { splitApplies } from "./split.js";
@@ -19,7 +20,13 @@ const REASONING_MAX: Readonly<Record<string, number>> = {
   "M-BONDS": 10,
   "M-ADDSUB20": 20,
   "M-2DIGIT": 50,
-  "M-GROUPS": 30,
+  "M-GROUPS": 50,
+  "M-3DIGIT": 100,
+  "M-MULT": 60,
+  "M-DIV": 60,
+  "M-TIME": 60,
+  "M-MONEY": 100,
+  "M-FRACTIONS": 60,
 };
 
 export function reasoningSheet(ctx: GenContext): Sheet {
@@ -72,4 +79,10 @@ export const mathGenerators: Readonly<Record<string, Generator>> = {
   "math.bonds": withStyle(bondsSheet),
   "math.twodigit": withStyle(twoDigitSheet),
   "math.groups": withStyle(groupsSheet),
+  "math.threedigit": withStyle(threeDigitSheet),
+  "math.mult": withStyle(multSheet),
+  "math.div": withStyle(divSheet),
+  "math.time": withStyle(timeSheet),
+  "math.money": withStyle(moneySheet),
+  "math.fractions": withStyle(fractionSheet),
 };

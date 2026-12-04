@@ -2,6 +2,17 @@
 
 All notable changes to `kidsheets` are documented here.
 
+## 2026-12-03 — Expanded Upper-Elementary Math Curriculum (Steps 12–17) & RSM Reasoning
+- **6 new math levels appended to the ladder** (`src/curriculum/ladders.ts`, `src/generators/math/advanced.ts`, `src/generators/math/advanced-sheets.ts`, `src/generators/math/index.ts`, `src/render/styles.ts`):
+  - `M-3DIGIT` (`M12`): 3-digit column addition & subtraction to 999, introducing regrouping at d6 and multi-column / borrow-across-zero at d8+.
+  - `M-MULT` (`M13`): dot-array visual multiplication (d1–3), facts up to ×12, missing factors at d7+, and focus repetition (`6x7`, `6×7`).
+  - `M-DIV` (`M14`): equal-sharing visuals (d1–3), division facts, missing dividend/divisor (d7–8), remainders (`R`, d9–10), and focus repetition (`56/7`).
+  - `M-TIME` (`M15`): B&W-crisp SVG analog clocks from whole/half/quarter hours to 5-min, 1-min, "in X minutes", and two-clock elapsed time.
+  - `M-MONEY` (`M16`): B&W-crisp SVG coins (`1¢`, `5¢`, `10¢`, `25¢`) and `$1` bills, counting mixed coins, and making change from `$1/$2/$5`.
+  - `M-FRACTIONS` (`M17`): B&W-crisp SVG fraction pies and bars — identify shaded fractions, shade a fraction, compare (`> < =`), equivalent fractions, and fraction of a set.
+- **6 new RSM reasoning templates** (`src/generators/math/reasoning.ts`, `src/review/review.ts`): `equal-share` (d6), `money-puzzle` (d7), `elapsed-time` (d7), `balance-system` (d8), `grid-perimeter` (d8), and `venn` overlapping-sets (d9), plus raised `REASONING_MAX` for `M-GROUPS` (30 → 50) and the new levels (60–100).
+- **Quiet background grader logs & test stability** (`src/commands/grade.ts`, `tests/e2e.test.ts`): skip writing idle `"No new photos"` / overlap-skip lines when stdout is non-TTY (`launchd`), and pin `e2e.test.ts` report end date to `today()`.
+
 ## 2026-12-01 — Home Server & Co-Parent Mode (Tier 2)
 - **Passcode auth & LAN safety** (`src/web/auth.ts`, `src/commands/serve.ts`, `.env.example`): set `STUDIO_PASSCODE` in `.env` to protect the web UI with a 30-day HttpOnly HMAC-signed session cookie (`GET /login`, `POST /api/login`, `POST /api/logout`). Binding to a non-localhost address (`--host 0.0.0.0`) refuses to start without a passcode unless `--allow-no-auth` is explicitly passed.
 - **Phone camera upload & instant grading** (`POST /api/upload`, `src/web/ui.ts`): new **📷 Snap / Upload** button in the studio header opens the phone camera or roll, resizes images to 1600px JPEG client-side, and grades immediately (with duplicate detection and unmatched fallback).

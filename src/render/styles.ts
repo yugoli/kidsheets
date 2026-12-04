@@ -117,6 +117,54 @@ h3.sub, .sec h3 { font-size: 13pt; margin: 10px 0 4px; color: var(--accent); }
 .spacer { flex:1; }
 .reason-ans { white-space: nowrap; margin-top:3px; }
 
+/* Upper math: arrays, sharing, clocks, coins, fractions */
+.arr-prob, .share-prob { text-align:center; }
+.arr-wrap { display:flex; justify-content:center; margin:4px 0; min-height:0.65in; align-items:center; }
+.arr-dot { fill: var(--ink); }
+.arr-eq { font-size:15pt; margin-top:4px; }
+.share-row { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin:6px 0; }
+.share-box { display:inline-flex; flex-wrap:wrap; gap:3px; align-items:center; justify-content:center; border:1.4px solid var(--ink); border-radius:8px; padding:4px 6px; min-width:0.5in; max-width:0.95in; }
+.share-dot { display:inline-block; width:8px; height:8px; border-radius:50%; background: var(--ink); }
+.rem-r { font-weight:700; margin:0 3px; font-size:14pt; }
+
+.clk-prob { text-align:center; padding:4px 4px 8px; }
+.clk-wrap { display:flex; justify-content:center; margin:2px 0 4px; }
+.clk-pair { display:flex; justify-content:center; align-items:center; gap:6px; margin:2px 0 4px; }
+.clk-arrow { font-size:18pt; font-weight:700; }
+.clk-prompt { font-size:11.5pt; margin:2px 0 4px; }
+.clk-ans { font-size:15pt; font-weight:700; }
+.clk-ans .ans { width:0.45in; height:0.34in; }
+.clk-face { fill:#fff; stroke: var(--ink); stroke-width:2.5; }
+.clk-tick-h { stroke: var(--ink); stroke-width:2; }
+.clk-tick-m { stroke: #888; stroke-width:1; }
+.clk-num { font-size:11px; font-weight:700; fill: var(--ink); text-anchor:middle; dominant-baseline:central; }
+.clk-min { stroke: var(--ink); stroke-width:2.2; stroke-linecap:round; }
+.clk-hour { stroke: var(--ink); stroke-width:4; stroke-linecap:round; }
+.clk-pin { fill: var(--ink); }
+
+.money-prob { padding:6px 6px 8px; }
+.coin-row { display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin:6px 0 8px; min-height:0.55in; }
+.money-q { font-size:12.5pt; line-height:1.4; margin:4px 0 8px; min-height:0.5in; }
+.money-ans { font-size:14pt; }
+.coin-outer { fill:#f5f5f5; stroke: var(--ink); stroke-width:1.8; }
+.coin-inner { fill:none; stroke:#888; stroke-width:0.9; stroke-dasharray:2 1.5; }
+.coin-txt { font-size:10px; font-weight:700; fill: var(--ink); text-anchor:middle; dominant-baseline:central; }
+.bill-rect { fill:#f1f8e9; stroke: var(--ink); stroke-width:1.8; }
+.bill-inner { fill:none; stroke: var(--ink); stroke-width:0.9; }
+.bill-txt { font-size:14px; font-weight:700; fill: var(--ink); text-anchor:middle; dominant-baseline:central; }
+
+.frac-prob, .frac-cmp, .frac-cmp-num, .frac-eq { text-align:center; padding:6px 4px; }
+.frac-vis { display:flex; justify-content:center; align-items:center; min-height:0.8in; margin:4px 0; }
+.frac-q { font-size:13.5pt; margin-top:4px; }
+.frac-fill { fill:#90a4ae; stroke: var(--ink); stroke-width:1.8; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+.frac-empty { fill:#fff; stroke: var(--ink); stroke-width:1.8; }
+.frac-inline { display:inline-flex; flex-direction:column; align-items:center; vertical-align:middle; margin:0 4px; line-height:1.05; font-size:15pt; font-weight:700; }
+.frac-n { border-bottom:1.8px solid var(--ink); padding:0 5px 1px; min-width:0.32in; text-align:center; }
+.frac-d { padding:1px 5px 0; min-width:0.32in; text-align:center; }
+.frac-box { display:inline-block; width:0.36in; height:0.3in; border:1.5px solid var(--ink); border-radius:4px; vertical-align:middle; margin:1px 0; }
+.frac-cmp-row { display:flex; justify-content:center; align-items:center; gap:8px; margin:4px 0; }
+.frac-side { display:flex; flex-direction:column; align-items:center; gap:4px; }
+
 /* Reading */
 .letter-block { margin-bottom: 6px; }
 .letter-pic { display:flex; align-items:center; gap:10px; }
@@ -269,4 +317,9 @@ body { font-family: Andika, "Noto Emoji", "Chalkboard SE", "Comic Sans MS", "Ave
 .mz-cell { border-color:#000; }
 .mz-blank { border-color:#aaa; }
 .card { border-color:#000; }
+.coin-outer, .bill-rect { fill:#fff; stroke:#000; }
+.coin-inner { stroke:#666; }
+.frac-fill { fill:#777; stroke:#000; }
+.frac-empty { fill:#fff; stroke:#000; }
+.clk-tick-m { stroke:#555; }
 `;

@@ -40,6 +40,12 @@ const MATH: readonly Level[] = [
   L("math", "M-ADDSUB20", "Add and subtract to 20", "Mixed facts within 20, missing numbers", "math.arith", 10, { op: "mixed", max: 20 }),
   L("math", "M-2DIGIT", "Two-digit add & subtract", "Column addition/subtraction, then regrouping", "math.twodigit", 12),
   L("math", "M-GROUPS", "Equal groups", "Skip counting and early multiplication", "math.groups", 10),
+  L("math", "M-3DIGIT", "Three-digit add & subtract", "Column addition and subtraction to 999, with regrouping", "math.threedigit", 12),
+  L("math", "M-MULT", "Multiplication facts", "Times tables 2–10, dot arrays and missing factors", "math.mult", 10),
+  L("math", "M-DIV", "Division and sharing", "Equal sharing, division facts and remainders", "math.div", 10),
+  L("math", "M-TIME", "Telling time", "Analog clocks, 5-minute intervals and elapsed time", "math.time", 10),
+  L("math", "M-MONEY", "Coins and money", "Count coins and dollars, make change", "math.money", 10),
+  L("math", "M-FRACTIONS", "Fractions", "Visual halves to eighths, comparing and equivalent fractions", "math.fractions", 12),
 ];
 
 const READING: readonly Level[] = [

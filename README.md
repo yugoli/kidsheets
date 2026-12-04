@@ -75,7 +75,7 @@ Set `printer: color` for a color printer. Print at 100% ("Actual size"); the 0.7
 The **level** is *what* is being learned (e.g. `M-ADD10`, adding within 10). The **difficulty from 1 to 10** is *how hard* each sheet at that level is:
 
 - **Math:** number range, problem count, picture support (ten-frames at the low end), missing-number forms from difficulty 7.
-- **Reasoning (RSM):** which problem types appear. It starts with joining and separating, then adds balance scales and ordering logic at 4–5, two-step problems and counting legs at 6–7, and working backwards at 9.
+- **Reasoning (RSM):** which problem types appear. It starts with joining and separating, then adds balance scales and ordering logic at 4–5, two-step problems, equal sharing, money, elapsed time and counting legs at 6–7, two-scale algebra and perimeter at 8, and working backwards and overlapping sets (Venn) at 9.
 - **Reading and Chinese:** how many gray copies to trace versus blank cells to write in, how many letters or characters per sheet, and phrases from difficulty 6.
 - **Science and philosophy:** pictures only at the low end, written answers from 4–5, and predictions or "I think… because…" at the high end.
 
@@ -141,7 +141,7 @@ Every Claude call (identify, grade, weekly insights, reading passages) is append
 
 | Subject | Ladder |
 |---|---|
-| Math | digits → counting → number order → more/less → add within 5 and 10 → subtract within 10 → number bonds → add/subtract within 20 → two-digit → equal groups |
+| Math | digits → counting → number order → more/less → add within 5 and 10 → subtract within 10 → number bonds → add/subtract within 20 → two-digit → equal groups → three-digit → multiplication facts → division → telling time → coins & money → fractions |
 | Reading | capital letters → lowercase → matching → first sounds → three-letter words → sight words (Dolch) → sentences → stories with comprehension questions |
 | Chinese | basic strokes → numbers → nature → body → family → animals → positions/colors → actions (田字格, stroke order, pinyin) → **words & sentences** → **short stories** |
 | Science | senses, living things, animals, plants, weather, body, water, forces, life cycles, space |

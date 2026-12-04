@@ -140,7 +140,23 @@ describe("math generators", () => {
     expect(r[0]!.code).toContain("THINK");
   });
   it("every math generator renders HTML at each difficulty", async () => {
-    const levels = ["M-DIGITS", "M-COUNT", "M-SEQUENCE", "M-COMPARE", "M-ADD5", "M-BONDS", "M-ADDSUB20", "M-2DIGIT", "M-GROUPS"];
+    const levels = [
+      "M-DIGITS",
+      "M-COUNT",
+      "M-SEQUENCE",
+      "M-COMPARE",
+      "M-ADD5",
+      "M-BONDS",
+      "M-ADDSUB20",
+      "M-2DIGIT",
+      "M-GROUPS",
+      "M-3DIGIT",
+      "M-MULT",
+      "M-DIV",
+      "M-TIME",
+      "M-MONEY",
+      "M-FRACTIONS",
+    ];
     for (const id of levels) {
       for (const d of [1, 5, 10]) {
         const ctx = makeCtx("math", id, { difficulty: d, style: "kumon" });
