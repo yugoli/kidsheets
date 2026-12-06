@@ -187,6 +187,8 @@ export function renderWebUi(): string {
 <script>
 let STATE = null;
 let selectedKey = null;
+/** Must match the .split single-column breakpoint in the CSS. */
+const NARROW_QUERY = "(max-width: 900px)";
 let pendingFlips = new Map(); // 1-based item index -> target boolean
 
 const $ = (id) => document.getElementById(id);
@@ -322,10 +324,18 @@ function renderReviews() {
       + '</div></button>';
   }).join("");
   document.querySelectorAll(".rev-item").forEach((el) => {
-    el.onclick = () => { selectedKey = el.dataset.key; pendingFlips.clear(); renderReviews(); };
+    el.onclick = () => { selectedKey = el.dataset.key; pendingFlips.clear(); renderReviews(); revealDetailOnNarrow(); };
   });
   const current = list.find((r) => r.key === selectedKey);
   if (current) renderReviewDetail(current);
+}
+
+/** On phones the detail card stacks below the list; bring it into view (clear of the sticky header) after a tap. */
+function revealDetailOnNarrow() {
+  if (!window.matchMedia(NARROW_QUERY).matches) return;
+  const header = document.querySelector("header");
+  const top = $("rev-detail").getBoundingClientRect().top + window.scrollY - (header ? header.offsetHeight : 0) - 8;
+  window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
 }
 
 function renderReviewDetail(r) {

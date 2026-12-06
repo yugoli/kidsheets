@@ -310,3 +310,13 @@ describe("upload picker", () => {
     expect(input).not.toContain("capture");
   });
 });
+
+describe("review detail on phones", () => {
+  it("scrolls the stacked detail card into view after tapping a sheet, using the CSS breakpoint", () => {
+    const html = renderWebUi();
+    const bp = /@media \(max-width: (\d+)px\) \{ \.split \{ grid-template-columns: 1fr; \} \}/.exec(html)?.[1];
+    expect(bp).toBeDefined();
+    expect(html).toContain(`const NARROW_QUERY = "(max-width: ${bp}px)";`);
+    expect(html).toMatch(/renderReviews\(\); revealDetailOnNarrow\(\);/);
+  });
+});
