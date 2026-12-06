@@ -8,6 +8,7 @@ import { recordReview } from "../src/grading.js";
 import { createProgressStore, subjectProgress } from "../src/progress/store.js";
 import { isLoopbackHost, verifyPasscode, verifySessionToken } from "../src/web/auth.js";
 import { createWebHandler, safeSubpath } from "../src/web/server.js";
+import { renderWebUi } from "../src/web/ui.js";
 
 describe("local web UI (kidsheets serve)", () => {
   it("blocks path traversal in safeSubpath", () => {
@@ -299,4 +300,13 @@ ai: { text: false, images: false }
     const logout = await authedPost("/api/logout", {});
     expect(logout.headers["Set-Cookie"]).toContain("Max-Age=0");
   }, 30_000);
+});
+
+describe("upload picker", () => {
+  it("lets phones choose between camera and photo library (no forced capture)", () => {
+    const input = /<input[^>]*id="upload-input"[^>]*>/.exec(renderWebUi())?.[0] ?? "";
+    expect(input).toContain('accept="image/*"');
+    expect(input).toContain("multiple");
+    expect(input).not.toContain("capture");
+  });
 });

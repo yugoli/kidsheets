@@ -129,7 +129,7 @@ export function renderWebUi(): string {
     <button class="tab" data-tab="usage">Usage &amp; Storage</button>
   </nav>
   <div class="spacer"></div>
-  <input type="file" id="upload-input" accept="image/*" capture="environment" multiple style="display:none">
+  <input type="file" id="upload-input" accept="image/*" multiple style="display:none">
   <button class="btn btn-primary btn-sm" id="upload-btn">📷 Snap / Upload</button>
   <button class="btn btn-sm" id="refresh-btn">Refresh</button>
   <button class="btn btn-sm" id="logout-btn" style="display:none">Sign out</button>
