@@ -213,19 +213,47 @@ function focusProblems(focus: readonly string[]): SplitProblem[] {
   });
 }
 
-export function splitProblems(opts: { levelId: string; difficulty: number; rng: Rng; focus: readonly string[] }): SplitProblem[] {
+/** Identifies a problem: "78+66". */
+export const problemKey = (p: Pick<SplitProblem, "a" | "op" | "b">): string => `${p.a}${p.op}${p.b}`;
+
+/**
+ * How a problem feels to split, so a day's problems don't blur together: adding = kind + the ones total
+ * (78+66 and 77+47 both make "10 + 4"); subtracting = kind + the ones taken away (17−9 and 18−9 both take 9)
+ * and, when it crosses a ten, what is left to take from the ten (17−9 and 15−7 both end "10 − 2").
+ */
+export function shapeKeys(p: Pick<SplitProblem, "kind" | "a" | "op" | "b">): string[] {
+  if (p.op === "+") return [`${p.kind}:+${onesOf(p.a) + onesOf(p.b)}`];
+  const rest = onesOf(p.b) - onesOf(p.a);
+  return [`${p.kind}:−${onesOf(p.b)}`, ...(rest > 0 ? [`${p.kind}:rest${rest}`] : [])];
+}
+
+/** After this many tries a repeated shape is allowed (never a repeated problem), so small ranges still fill a sheet. */
+const SHAPE_TRIES = 300;
+const MAX_TRIES = 400;
+
+export function splitProblems(opts: {
+  levelId: string;
+  difficulty: number;
+  rng: Rng;
+  focus: readonly string[];
+  /** Problem and shape keys already used today (problemKey / shapeKey); these are skipped. */
+  avoid?: ReadonlySet<string>;
+}): SplitProblem[] {
   const { levelId, difficulty: d, rng } = opts;
+  const avoid = opts.avoid ?? new Set<string>();
   const count = scale(d, 3, 4);
-  const review = focusProblems(opts.focus).slice(0, 2);
+  const review = focusProblems(opts.focus)
+    .filter((p) => !avoid.has(problemKey(p)))
+    .slice(0, 2);
   // Hardest kinds first so every kind appears once before any repeats; extras go to the hardest.
   const kinds = [...kindsFor(levelId, d)].sort((x, y) => KIND_ORDER.indexOf(y) - KIND_ORDER.indexOf(x));
-  const seen = new Set(review.map((p) => `${p.a}${p.op}${p.b}`));
+  const seen = new Set([...avoid, ...review.map(problemKey), ...review.flatMap(shapeKeys)]);
   const fresh: SplitProblem[] = [];
-  for (let i = 0, tries = 0; fresh.length < count - review.length && tries < 200; tries++) {
+  for (let i = 0, tries = 0; fresh.length < count - review.length && tries < MAX_TRIES; tries++) {
     const [a, op, b] = makeFor(kinds[i % kinds.length]!, rng);
     const p = makeProblem(a, op, b);
-    if (!p || seen.has(`${a}${op}${b}`)) continue;
-    seen.add(`${a}${op}${b}`);
+    if (!p || seen.has(problemKey(p)) || (tries < SHAPE_TRIES && shapeKeys(p).some((k) => seen.has(k)))) continue;
+    [problemKey(p), ...shapeKeys(p)].forEach((k) => seen.add(k));
     fresh.push(p);
     i++;
   }

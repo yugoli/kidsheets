@@ -2,7 +2,7 @@ import { html, type RawHtml } from "../../core/html.js";
 import type { Sheet } from "../../core/schema.js";
 import { sheetCode, type GenContext } from "../types.js";
 import { bondHeightIn, bondSvg } from "./split-svg.js";
-import { hardestKind, lineText, makeProblem, splitProblems, type Line, type SplitProblem } from "./split.js";
+import { hardestKind, lineText, makeProblem, problemKey, shapeKeys, splitProblems, type Line, type SplitProblem } from "./split.js";
 
 /** Worked examples, one per kind, shown filled in at the top of the sheet. */
 const EXAMPLES = {
@@ -32,11 +32,17 @@ export function rowHeightPx(p: SplitProblem): number {
   return Math.max(bondHeightIn(p.diagram) * PX_PER_IN + ROW_PAD_PX, LINES_BASE_PX + LINE_PX * p.lines.length);
 }
 
-/** Drop the easiest problems until the example and problems fit (keeping at least two). */
-export function fitToPage(example: SplitProblem, problems: readonly SplitProblem[]): SplitProblem[] {
+/**
+ * Drop the easiest problems until the example and problems fit (keeping at least two).
+ * Problems listed in `protect` (missed facts under review) go last.
+ */
+export function fitToPage(example: SplitProblem, problems: readonly SplitProblem[], protect: ReadonlySet<string> = new Set()): SplitProblem[] {
   const total = (ps: readonly SplitProblem[]) => rowHeightPx(example) + EXAMPLE_FRAME_PX + ps.reduce((sum, p) => sum + rowHeightPx(p), 0);
   let kept = [...problems];
-  while (kept.length > 2 && total(kept) > SPLIT_BUDGET_PX) kept = kept.slice(1);
+  while (kept.length > 2 && total(kept) > SPLIT_BUDGET_PX) {
+    const drop = Math.max(0, kept.findIndex((p) => !protect.has(problemKey(p))));
+    kept = kept.filter((_, i) => i !== drop);
+  }
   return kept;
 }
 
@@ -56,14 +62,23 @@ const chainText = (p: SplitProblem) => [`${p.a} ${p.op} ${p.b}`, ...p.lines.map(
 /** The nth (1-based) split sheet of the day: "-SPLIT", then "-SPLIT2", "-SPLIT3", ... */
 export const splitSuffix = (nth: number): string => (nth <= 1 ? "-SPLIT" : `-SPLIT${nth}`);
 
-export function splitSheet(ctx: GenContext, nth = 1): Sheet {
+/** Options for one sheet in a day of several: which missed facts it reviews and what the day already used. */
+interface SplitSheetOptions {
+  readonly focus?: readonly string[];
+  readonly avoid?: ReadonlySet<string>;
+}
+
+function buildSplitSheet(ctx: GenContext, nth: number, opts: SplitSheetOptions): { sheet: Sheet; used: SplitProblem[] } {
   const d = ctx.difficulty;
   const [ea, eop, eb] = EXAMPLES[hardestKind(ctx.level.id, d)];
   const example = makeProblem(ea, eop, eb)!;
-  const problems = fitToPage(example, splitProblems({ levelId: ctx.level.id, difficulty: d, rng: ctx.rng, focus: ctx.focus }));
+  const avoid = new Set([...(opts.avoid ?? []), problemKey(example)]);
+  const focus = opts.focus ?? ctx.focus;
+  const protect = new Set(focus.map((f) => f.replace(/\s+/g, "").replace("-", "−")));
+  const problems = fitToPage(example, splitProblems({ levelId: ctx.level.id, difficulty: d, rng: ctx.rng, focus, avoid }), protect);
   const items = problems.map((p, i) => problemHtml(p, html`<span class="pnum">(${i + 1})</span>`, false, d < HINT_BELOW));
   const body = html`<div class="split-example">${problemHtml(example, html`<b>Example</b>`, true, false)}</div>${items}`;
-  return {
+  const sheet: Sheet = {
     code: sheetCode(ctx, splitSuffix(nth)),
     subject: "math",
     title: "Break it apart",
@@ -74,4 +89,30 @@ export function splitSheet(ctx: GenContext, nth = 1): Sheet {
     parentNote: "Have your child say each step out loud: “40 and 50 is 90, 7 and 7 is 14, that's 10 and 4.” Point to the branches as you go. The circles and middle lines matter more than the last box.",
     targetMinutes: 10,
   };
+  return { sheet, used: problems };
+}
+
+export function splitSheet(ctx: GenContext, nth = 1): Sheet {
+  return buildSplitSheet(ctx, nth, {}).sheet;
+}
+
+/** Math focus tokens like "78+66" go round-robin to the day's sheets, so each missed fact shows up once. */
+const focusFor = (focus: readonly string[], nth: number, count: number) => {
+  const facts = focus.filter((f) => !f.startsWith("kind:"));
+  return count <= 1 ? facts : facts.filter((_, i) => i % count === nth - 1);
+};
+
+/**
+ * A day's "Break it apart" sheets. No problem repeats across them, missed facts are spread out
+ * rather than copied onto every sheet, and new problems avoid ones-digit patterns already used today.
+ */
+export function splitSheets(ctx: GenContext, count: number): Sheet[] {
+  const out: Sheet[] = [];
+  let avoid: ReadonlySet<string> = new Set();
+  for (let nth = 1; nth <= count; nth++) {
+    const { sheet, used } = buildSplitSheet(ctx, nth, { focus: focusFor(ctx.focus, nth, count), avoid });
+    avoid = new Set([...avoid, ...used.map(problemKey), ...used.flatMap(shapeKeys)]);
+    out.push(sheet);
+  }
+  return out;
 }

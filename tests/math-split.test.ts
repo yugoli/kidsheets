@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { createRng } from "../src/core/rng.js";
 import { binderNumber } from "../src/curriculum/binder.js";
 import { mathGenerators } from "../src/generators/math/index.js";
-import { fitToPage, rowHeightPx, SPLIT_BUDGET_PX } from "../src/generators/math/split-sheet.js";
-import { diagramFor, evalLine, lineText, makeProblem, splitApplies, splitChain, splitProblems } from "../src/generators/math/split.js";
+import { fitToPage, rowHeightPx, SPLIT_BUDGET_PX, splitSheets } from "../src/generators/math/split-sheet.js";
+import { diagramFor, evalLine, lineText, makeProblem, shapeKeys, splitApplies, splitChain, splitProblems } from "../src/generators/math/split.js";
 import { makeCtx } from "./helpers.js";
 
 const chain = (a: number, op: "+" | "−", b: number) => splitChain(a, op, b)!.map(lineText);
@@ -146,5 +146,42 @@ describe("Break it apart sheet", () => {
   it("skips split sheets when splitPerDay is 0", async () => {
     const sheets = await mathGenerators["math.arith"]!({ ...makeCtx("math", "M-ADDSUB20", { style: "kumon" }), splitPerDay: 0 });
     expect(sheets.map((s) => s.code)).toEqual(["M-ADDSUB20 · 001"]);
+  });
+});
+
+describe("several split sheets in one day", () => {
+  const problemsOf = (answers: readonly string[]) => answers.map((a) => /^\(\d+\) (\d+ [+−] \d+) =/.exec(a)![1]!);
+
+  it("never repeats a problem across the day's sheets, missed facts included", async () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const ctx = { ...makeCtx("math", "M-ADDSUB20", { difficulty: 7, sheetIndex: seed, focus: ["78+66", "16-12", "17-9", "kind:missing"] }), splitPerDay: 3 };
+      const all = splitSheets(ctx, 3).flatMap((s) => problemsOf(s.answers));
+      expect(new Set(all).size).toBe(all.length);
+    }
+  });
+
+  it("spreads missed facts over the day's sheets instead of repeating them on each", () => {
+    const ctx = makeCtx("math", "M-ADDSUB20", { difficulty: 7, focus: ["78+66", "16-12", "17-9"] });
+    const [first, second] = splitSheets(ctx, 2).map((s) => problemsOf(s.answers));
+    const focus = ["78 + 66", "16 − 12", "17 − 9"];
+    expect([...first!, ...second!].filter((p) => focus.includes(p)).sort()).toEqual([...focus].sort());
+    expect(second!.some((p) => focus.includes(p))).toBe(true);
+  });
+
+  it("keeps up to two missed facts on a single daily sheet", () => {
+    const ctx = makeCtx("math", "M-ADDSUB20", { difficulty: 7, focus: ["78+66", "16-12", "17-9"] });
+    const [only] = splitSheets(ctx, 1).map((s) => problemsOf(s.answers));
+    expect(only).toEqual(expect.arrayContaining(["78 + 66", "16 − 12"]));
+  });
+
+  it("varies the middle step so no two problems in a day split the same way", () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const ctx = makeCtx("math", "M-ADDSUB20", { difficulty: 7, sheetIndex: seed });
+      const shapes = splitSheets({ ...ctx, rng: createRng(seed) }, 2)
+        .flatMap((s) => problemsOf(s.answers))
+        .map((p) => p.split(" "))
+        .flatMap(([a, op, b]) => shapeKeys(makeProblem(Number(a), op as "+" | "−", Number(b))!));
+      expect(new Set(shapes).size).toBe(shapes.length);
+    }
   });
 });

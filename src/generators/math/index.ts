@@ -5,7 +5,7 @@ import { sheetCode, type GenContext, type Generator } from "../types.js";
 import { arithSheet, bondsSheet, compareSheet, countSheet, digitsSheet, groupsSheet, sequenceSheet, twoDigitSheet } from "./drills.js";
 import { divSheet, fractionSheet, moneySheet, multSheet, threeDigitSheet, timeSheet } from "./advanced-sheets.js";
 import { reasoningProblems } from "./reasoning.js";
-import { splitSheet } from "./split-sheet.js";
+import { splitSheets } from "./split-sheet.js";
 import { splitApplies } from "./split.js";
 
 /** Number range for reasoning problems at each math level. */
@@ -66,7 +66,7 @@ const withStyle =
   (drill: Drill): Generator =>
   async (ctx) => {
     const count = splitApplies(ctx.level.id) ? (ctx.splitPerDay ?? 1) : 0;
-    const split = Array.from({ length: count }, (_, i) => splitSheet(ctx, i + 1));
+    const split = splitSheets(ctx, count);
     if (ctx.style === "kumon") return [drill(ctx), ...split];
     if (ctx.style === "rsm") return [...split, reasoningSheet(ctx)];
     return [drill(ctx), ...split, reasoningSheet(ctx)];
