@@ -6,7 +6,7 @@ import { decideAdjustment } from "./review/adjust.js";
 import { applyReview } from "./review/apply.js";
 import type { ReviewResult } from "./review/review.js";
 
-/** Persist one graded sheet: score (+ reviewer signal), focus items, and the review summary. */
+/** Persist one graded sheet: score (+ grader confidence), focus items, and the review summary. */
 export async function recordReview(store: ProgressStore, record: SheetRecord, review: ReviewResult, date: string): Promise<void> {
   await store.save(applyReview(await store.load(), record, review, date));
   await store.saveReview({

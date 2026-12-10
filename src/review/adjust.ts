@@ -2,6 +2,7 @@ import { clampDifficulty } from "../core/difficulty.js";
 import type { SubjectId } from "../core/schema.js";
 import { findLevel, levelsFor, nextLevel } from "../curriculum/ladders.js";
 import type { ScoreEntry, SubjectProgress } from "../progress/store.js";
+import { CHALLENGE_RULES, itemCount, setChallenge, type Challenge } from "./challenge.js";
 
 export interface Settings {
   readonly level: string;
@@ -38,7 +39,7 @@ function previousLevel(subject: SubjectId, id: string): string | undefined {
  * so returning to a previous setting starts fresh and one odd sheet can't swing things:
  *  - 3 distinct sheet sets in a row with every graded sheet ≥ 90% (and within ~target time) → next level, difficulty −2
  *  - last 2 sheets < 60% → difficulty −1 (or the previous level when already at 1)
- *  - last 2 reviews both say "too easy" / "too hard" → difficulty ±1
+ *  - last 2 sheet sets both measure "too easy" / "too hard" (see setChallenge) → difficulty ±1
  */
 export function decideAdjustment(subject: SubjectId, progress: SubjectProgress, current: Settings, targetMinutes?: number): Decision | undefined {
   if (NOT_AUTO_TUNED.has(subject)) return undefined;
@@ -75,11 +76,16 @@ export function decideAdjustment(subject: SubjectId, progress: SubjectProgress, 
     const prev = previousLevel(subject, current.level);
     if (prev) return { to: { level: prev, difficulty: 5 }, reason: `last 2 sheets under 60% at the easiest setting → back to ${findLevel(subject, prev)?.title}` };
   }
-  if (last2.length === 2 && last2.every((s) => s.signal === 1) && current.difficulty < 10) {
-    return { to: { ...current, difficulty: clampDifficulty(current.difficulty + 1) }, reason: "graded as too easy twice in a row → harder" };
-  }
-  if (last2.length === 2 && last2.every((s) => s.signal === -1) && current.difficulty > 1) {
-    return { to: { ...current, difficulty: clampDifficulty(current.difficulty - 1) }, reason: "graded as too hard twice in a row → easier" };
+  const last2Sets = [...sets.values()].slice(-2);
+  if (last2Sets.length === 2) {
+    const items = itemCount(last2Sets.flat());
+    const both = (c: Challenge) => last2Sets.every((group) => setChallenge(group) === c);
+    if (both("too-easy") && items >= CHALLENGE_RULES.easyMinItems && current.difficulty < 10) {
+      return { to: { ...current, difficulty: clampDifficulty(current.difficulty + 1) }, reason: "too easy twice in a row (no mistakes) → harder" };
+    }
+    if (both("too-hard") && items >= CHALLENGE_RULES.hardMinItems && current.difficulty > 1) {
+      return { to: { ...current, difficulty: clampDifficulty(current.difficulty - 1) }, reason: `too hard twice in a row (under ${CHALLENGE_RULES.hardScore * 100}% right) → easier` };
+    }
   }
   return undefined;
 }

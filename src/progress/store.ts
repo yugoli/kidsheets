@@ -17,8 +17,8 @@ export const ScoreEntry = z.object({
   minutes: z.number().positive().optional(),
   source: z.enum(["manual", "review"]),
   note: z.string().optional(),
-  /** Reviewer's "make it harder (+1) / easier (-1)" signal for this sheet. */
-  signal: z.union([z.literal(-1), z.literal(0), z.literal(1)]).optional(),
+  /** How sure the grader was; low-confidence grades don't count toward "too easy" / "too hard". */
+  confidence: z.enum(["high", "medium", "low"]).optional(),
   /** A grown-up fixed Claude's grade (`grade-fix`). */
   corrected: z.boolean().optional(),
   /** Adjustment epoch when this score was recorded (prevents stale scores from triggering oscillation). */

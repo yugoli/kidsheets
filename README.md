@@ -94,7 +94,10 @@ Moving up: `status` suggests **advance** after 3 sheets in a row at 90% or bette
 After that, every photo saved to the inbox is graded within a minute, with HEIC converted automatically. The photo is filed under `data/photos/graded/`, and any photo it can't read goes to `data/photos/unmatched/` with a note explaining why. Adjustments only happen after steady evidence:
 - 3 sheets in a row at 90% or better → move up a level
 - 2 sheets under 60% → easier
-- 2 "too easy" (or "too hard") verdicts in a row → change difficulty by one
+- 2 sheet sets in a row that measure too easy or too hard → change difficulty by one (a set is one day's sheets in a subject)
+  - **too easy:** no mistakes, over at least 20 items across the two sets. Shorter sheets move up by the 3-in-a-row rule instead.
+  - **too hard:** under 70% right, over at least 10 items across the two sets
+  - a set with a low-confidence grade doesn't count until you correct it with `grade-fix`
 
 Every change is logged. On Sunday evening an email goes out with the charts, Claude's insights, the adjustments made and the sheets not turned in, plus a PDF copy.
 
@@ -108,7 +111,7 @@ Every sheet prints `sheet <CODE> · kid:<id>` in its header, and its answer key 
    - a 2–3 sentence message for your child, as a printable **feedback card** (`output/<child>/feedback/`)
    - a summary for you, describing the error patterns it saw
    - a **focus list**: missed math facts (`7+5`), reasoning types (`kind:balance`), shaky letters (`b`), sight words, Chinese characters
-   - a suggested difficulty change, or a level change
+   Scores then decide any difficulty or level change, using the rules above.
 3. The next `generate` mixes focus items back in, Kumon-style. Mastered items drop out.
 4. Config changes happen only with `--apply`. Otherwise the review just prints the suggestion.
 

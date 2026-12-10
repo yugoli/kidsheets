@@ -28,16 +28,11 @@ describe("decideAdjustment (steady auto-tuning)", () => {
     expect(decideAdjustment("math", sp([{}, {}, { correct: 9 }]), cur)?.to).toEqual({ level: "M-SUB10", difficulty: 3 });
   });
   it("ignores evidence from a different difficulty", () => {
-    expect(decideAdjustment("math", sp([{ difficulty: 4 }, {}, {}]), cur)).toBeUndefined();
+    expect(decideAdjustment("math", sp([{ difficulty: 4, correct: 9 }, { correct: 9 }, { correct: 9 }]), cur)).toBeUndefined();
   });
   it("eases off after 2 weak sheets, or steps back a level at difficulty 1", () => {
     expect(decideAdjustment("math", sp([{ correct: 5 }, { correct: 4 }]), cur)?.to).toEqual({ level: "M-ADD10", difficulty: 4 });
     expect(decideAdjustment("math", sp([{ correct: 5, difficulty: 1 }, { correct: 4, difficulty: 1 }]), { level: "M-ADD10", difficulty: 1 })?.to.level).toBe("M-ADD5");
-  });
-  it("follows two matching too-easy / too-hard signals", () => {
-    expect(decideAdjustment("math", sp([{ correct: 8, signal: 1 }, { correct: 8, signal: 1 }]), cur)?.to.difficulty).toBe(6);
-    expect(decideAdjustment("math", sp([{ correct: 7, signal: -1 }, { correct: 7, signal: -1 }]), cur)?.to.difficulty).toBe(4);
-    expect(decideAdjustment("math", sp([{ correct: 8, signal: 1 }, { correct: 8, signal: 0 }]), cur)).toBeUndefined();
   });
   it("never auto-tunes open-ended subjects", () => {
     expect(decideAdjustment("philosophy", sp([{}, {}, {}]), { level: "P-FEELINGS", difficulty: 2 })).toBeUndefined();

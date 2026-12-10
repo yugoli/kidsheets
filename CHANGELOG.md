@@ -2,6 +2,10 @@
 
 All notable changes to `kidsheets` are documented here.
 
+## 2026-12-09 — Measured "too easy" / "too hard"
+- **Difficulty no longer follows Claude's opinion** (`src/review/challenge.ts`, `src/review/adjust.ts`): two sheet sets in a row with no mistakes (20+ items) count as too easy, and two under 70% (10+ items) as too hard. `difficultyChange` is gone from the grading prompt and schema; older review files that include it still import.
+- **Low-confidence grades are tracked** (`src/progress/store.ts`, `src/review/apply.ts`): each score keeps the grader's confidence, and a low-confidence one doesn't count as too easy or too hard until corrected with `grade-fix`.
+
 ## 2026-12-03 — Expanded Upper-Elementary Math Curriculum (Steps 12–17) & RSM Reasoning
 - **6 new math levels appended to the ladder** (`src/curriculum/ladders.ts`, `src/generators/math/advanced.ts`, `src/generators/math/advanced-sheets.ts`, `src/generators/math/index.ts`, `src/render/styles.ts`):
   - `M-3DIGIT` (`M12`): 3-digit column addition & subtraction to 999, introducing regrouping at d6 and multi-column / borrow-across-zero at d8+.

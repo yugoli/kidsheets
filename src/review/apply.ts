@@ -16,7 +16,7 @@ export function applyReview(progress: ProgressData, record: SheetRecord, review:
     minutes: review.minutes ?? undefined,
     source: "review",
     note: review.struggles.join("; ").slice(0, 300) || undefined,
-    signal: review.confidence === "low" ? 0 : review.difficultyChange,
+    confidence: review.confidence,
     epoch,
     targetMinutes: record.targetMinutes,
   });

@@ -62,7 +62,7 @@ describe("runGradeFix", () => {
     const dataDir = join(root, "data");
     await writeFile(config, `children:\n  - id: sam\n    name: Sam\n    age: 6\n    subjects:\n      math: { level: M-ADD10, difficulty: 5 }\noutput: { dir: ${JSON.stringify(join(root, "out"))} }\n`);
     const store = createProgressStore(dataDir);
-    let p = addScore(EMPTY_PROGRESS, "sam", "math", { date: "2026-11-26", code: "M-ADD10 · 003", level: "M-ADD10", difficulty: 5, correct: 7, total: 10, source: "review", signal: 1 });
+    let p = addScore(EMPTY_PROGRESS, "sam", "math", { date: "2026-11-26", code: "M-ADD10 · 003", level: "M-ADD10", difficulty: 5, correct: 7, total: 10, source: "review" });
     p = updateFocus(p, "sam", "math", ["7+5", "6+6"]);
     await store.save(p);
     await store.saveReview(review());

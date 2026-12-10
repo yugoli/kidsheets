@@ -25,7 +25,6 @@ export const ReviewResult = z.object({
   stars: z.number().int().min(1).max(3),
   kidFeedback: z.string().min(10).max(600),
   parentSummary: z.string().min(10).max(1500),
-  difficultyChange: z.union([z.literal(-1), z.literal(0), z.literal(1)]),
   advanceLevel: z.boolean(),
   confidence: z.enum(["high", "medium", "low"]),
 });
@@ -34,7 +33,7 @@ export type ReviewResult = z.infer<typeof ReviewResult>;
 export const REVIEW_JSON_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["sheetCode", "correct", "total", "minutes", "items", "strengths", "struggles", "focusAdd", "focusMastered", "handwriting", "stars", "kidFeedback", "parentSummary", "difficultyChange", "advanceLevel", "confidence"],
+  required: ["sheetCode", "correct", "total", "minutes", "items", "strengths", "struggles", "focusAdd", "focusMastered", "handwriting", "stars", "kidFeedback", "parentSummary", "advanceLevel", "confidence"],
   properties: {
     sheetCode: { type: "string" },
     correct: { type: "integer" },
@@ -57,7 +56,6 @@ export const REVIEW_JSON_SCHEMA = {
     stars: { type: "integer", enum: [1, 2, 3] },
     kidFeedback: { type: "string" },
     parentSummary: { type: "string" },
-    difficultyChange: { type: "integer", enum: [-1, 0, 1] },
     advanceLevel: { type: "boolean" },
     confidence: { type: "string", enum: ["high", "medium", "low"] },
   },
@@ -74,7 +72,7 @@ Grade strictly against the answer key, item by item. Include every gradable item
 For open-ended items (drawings, opinions, philosophy, coloring) judge effort and reasoning, not a key: count them correct when attempted thoughtfully.
 Feedback for the child: address them by first name, 2-3 short sentences they can understand, praising a specific effort or strategy (not "smart"), and one gentle next step. No sarcasm, no comparisons with other children.
 Parent summary: what went well, the error patterns you saw (e.g. counting on from the wrong number, b/d reversal, skipped stroke order), and what to practice.
-difficultyChange: +1 if almost everything was right and looked easy/fast, -1 if under ~60% or clearly frustrating, else 0. advanceLevel only if ≥90% and confident.
+advanceLevel only if ≥90% and confident.
 Read the time written in the header (start → finish) to fill minutes when visible, else null.
 ${FOCUS_RULES}`;
 
