@@ -59,12 +59,14 @@ type Drill = (ctx: GenContext) => Sheet;
 
 /**
  * Wrap a drill so the child's style decides drill / reasoning / both. From adding within 20
- * on, every style also gets a "Break it apart" sheet (split into tens and ones, make a ten).
+ * on, every style also gets "Break it apart" sheets (split into tens and ones, make a ten):
+ * one a day by default, `splitPerDay` to change.
  */
 const withStyle =
   (drill: Drill): Generator =>
   async (ctx) => {
-    const split = splitApplies(ctx.level.id) ? [splitSheet(ctx)] : [];
+    const count = splitApplies(ctx.level.id) ? (ctx.splitPerDay ?? 1) : 0;
+    const split = Array.from({ length: count }, (_, i) => splitSheet(ctx, i + 1));
     if (ctx.style === "kumon") return [drill(ctx), ...split];
     if (ctx.style === "rsm") return [...split, reasoningSheet(ctx)];
     return [drill(ctx), ...split, reasoningSheet(ctx)];

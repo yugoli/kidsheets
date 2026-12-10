@@ -5,6 +5,7 @@
 #   difficulty:  1-10, you tune it                  (range, problem count, tracing vs writing)
 #   style:       kumon | rsm | mixed                (math: drills, reasoning, or both)
 #   sheetsPerDay: 1-10                              (default 1)
+#   splitPerDay: 0-4                                (math: break-it-apart sheets a day, default 1)
 # Child option: reads: false  → picture-only science/philosophy, "Grown-up reads" markers
 
 children:

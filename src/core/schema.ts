@@ -25,6 +25,8 @@ export const SubjectSettings = z.object({
   difficulty: z.number().int().min(1, "difficulty must be 1-10").max(10, "difficulty must be 1-10"),
   style: Style.default("mixed"),
   sheetsPerDay: z.number().int().min(1).max(10).default(1),
+  /** Math: "Break it apart" sheets per day (from M-ADDSUB20 on); 0 turns them off. */
+  splitPerDay: z.number().int().min(0, "splitPerDay must be 0-4").max(4, "splitPerDay must be 0-4").default(1),
   /** Chinese: characters the child can already read (e.g. from school). Word, sentence and story sheets stay inside this set. */
   known: CharList.optional(),
   /** Chinese: characters to learn next, in order (e.g. the rest of the school list). Two or three are taught per sheet. */

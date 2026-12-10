@@ -134,5 +134,17 @@ describe("Break it apart sheet", () => {
 
   it("files under the binder number with an S suffix", () => {
     expect(binderNumber("math", "M-ADDSUB20-SPLIT · 002")).toBe("M09-002S");
+    expect(binderNumber("math", "M-ADDSUB20-SPLIT2 · 002")).toBe("M09-002S2");
+  });
+
+  it("makes several split sheets a day when splitPerDay asks, each with its own code and problems", async () => {
+    const sheets = await mathGenerators["math.arith"]!({ ...makeCtx("math", "M-ADDSUB20", { style: "mixed", difficulty: 7 }), splitPerDay: 2 });
+    expect(sheets.map((s) => s.code)).toEqual(["M-ADDSUB20 · 001", "M-ADDSUB20-SPLIT · 001", "M-ADDSUB20-SPLIT2 · 001", "M-ADDSUB20-THINK · 001"]);
+    expect(sheets[1]!.answers).not.toEqual(sheets[2]!.answers);
+  });
+
+  it("skips split sheets when splitPerDay is 0", async () => {
+    const sheets = await mathGenerators["math.arith"]!({ ...makeCtx("math", "M-ADDSUB20", { style: "kumon" }), splitPerDay: 0 });
+    expect(sheets.map((s) => s.code)).toEqual(["M-ADDSUB20 · 001"]);
   });
 });

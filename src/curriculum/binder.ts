@@ -39,13 +39,14 @@ export function stepOf(subject: SubjectId, levelId: string): number {
 
 const SUFFIX_LETTER: Readonly<Record<string, string>> = { THINK: "T", PAGE: "P", READ: "R", SPLIT: "S" };
 
-/** "M-ADDSUB20-THINK · 001" (math) → "M09-001T". Falls back to the raw code if unparseable. */
+/** "M-ADDSUB20-THINK · 001" (math) → "M09-001T"; "-SPLIT2" → "S2". Falls back to the raw code if unparseable. */
 export function binderNumber(subject: SubjectId, code: string): string {
-  const m = /^([A-Z]-[A-Z0-9]+)(?:-([A-Z]+))?\s*·\s*(\d+)$/.exec(code.trim());
+  const m = /^([A-Z]-[A-Z0-9]+)(?:-([A-Z]+[2-9]?))?\s*·\s*(\d+)$/.exec(code.trim());
   if (!m) return code;
   const [, levelId, suffix, n] = m;
   const step = LADDERS[subject].findIndex((l) => l.id === levelId) + 1;
   if (step === 0) return code;
-  const tail = suffix ? (SUFFIX_LETTER[suffix] ?? suffix.charAt(0)) : "";
+  const [, word, nth] = /^([A-Z]+)(\d?)$/.exec(suffix ?? "") ?? [];
+  const tail = word ? `${SUFFIX_LETTER[word] ?? word.charAt(0)}${nth ?? ""}` : "";
   return `${SECTIONS[subject].letter}${String(step).padStart(2, "0")}-${n!.padStart(3, "0")}${tail}`;
 }

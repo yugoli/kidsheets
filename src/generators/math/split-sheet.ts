@@ -53,7 +53,10 @@ function problemHtml(p: SplitProblem, label: RawHtml, filled: boolean, hint: boo
 
 const chainText = (p: SplitProblem) => [`${p.a} ${p.op} ${p.b}`, ...p.lines.map(lineText)].join(" = ");
 
-export function splitSheet(ctx: GenContext): Sheet {
+/** The nth (1-based) split sheet of the day: "-SPLIT", then "-SPLIT2", "-SPLIT3", ... */
+export const splitSuffix = (nth: number): string => (nth <= 1 ? "-SPLIT" : `-SPLIT${nth}`);
+
+export function splitSheet(ctx: GenContext, nth = 1): Sheet {
   const d = ctx.difficulty;
   const [ea, eop, eb] = EXAMPLES[hardestKind(ctx.level.id, d)];
   const example = makeProblem(ea, eop, eb)!;
@@ -61,7 +64,7 @@ export function splitSheet(ctx: GenContext): Sheet {
   const items = problems.map((p, i) => problemHtml(p, html`<span class="pnum">(${i + 1})</span>`, false, d < HINT_BELOW));
   const body = html`<div class="split-example">${problemHtml(example, html`<b>Example</b>`, true, false)}</div>${items}`;
   return {
-    code: sheetCode(ctx, "-SPLIT"),
+    code: sheetCode(ctx, splitSuffix(nth)),
     subject: "math",
     title: "Break it apart",
     instructions: "Fill in the circles to split each number into easy parts. Then write the parts in the boxes and add them up. Make a ten when you can!",

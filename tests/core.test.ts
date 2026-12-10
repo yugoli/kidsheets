@@ -93,7 +93,13 @@ children:
     expect(cfg.children[0]?.subjects.math?.difficulty).toBe(5);
     expect(cfg.children[0]?.subjects.reading?.style).toBe("mixed");
     expect(cfg.children[0]?.subjects.reading?.sheetsPerDay).toBe(1);
+    expect(cfg.children[0]?.subjects.math?.splitPerDay).toBe(1);
     expect(cfg.output.paper).toBe("letter");
+  });
+  it("accepts splitPerDay 0-4 for break-it-apart sheets", () => {
+    const two = valid.replace("style: mixed }", "style: mixed, splitPerDay: 2 }");
+    expect(parseFamilyConfig(two).children[0]?.subjects.math?.splitPerDay).toBe(2);
+    expect(() => parseFamilyConfig(valid.replace("style: mixed }", "style: mixed, splitPerDay: 5 }"))).toThrow(/splitPerDay/);
   });
   it("rejects difficulty outside 1-10", () => {
     const bad = valid.replace("difficulty: 5", "difficulty: 11");

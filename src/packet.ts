@@ -65,6 +65,7 @@ export async function buildPacket(opts: {
     readonly level: ReturnType<typeof getLevel>;
     readonly difficulty: number;
     readonly style: NonNullable<Child["subjects"][SubjectId]>["style"];
+    readonly splitPerDay: number;
     readonly sheetIndex: number;
     readonly known: readonly string[];
     readonly learning: readonly string[];
@@ -89,6 +90,7 @@ export async function buildPacket(opts: {
           level,
           difficulty: settings.difficulty,
           style: settings.style,
+          splitPerDay: settings.splitPerDay,
           sheetIndex,
           known: hanChars(settings.known),
           learning: hanChars(settings.learning),
@@ -107,6 +109,7 @@ export async function buildPacket(opts: {
       level: slot.level,
       difficulty: slot.difficulty,
       style: slot.style,
+      splitPerDay: slot.splitPerDay,
       sheetIndex: slot.sheetIndex,
       rng: createRng(seedFrom(child.id, slot.subject, slot.level.id, slot.sheetIndex)),
       ai,

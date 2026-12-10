@@ -30,6 +30,8 @@ export interface GenContext {
   readonly level: Level;
   readonly difficulty: number;
   readonly style: Style;
+  /** Math: "Break it apart" sheets per day where they apply (default 1, 0 = none). */
+  readonly splitPerDay?: number;
   /** 0-based count of sheets already produced at this level (drives sequential content). */
   readonly sheetIndex: number;
   readonly rng: Rng;

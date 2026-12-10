@@ -196,6 +196,7 @@ describe("photo review loop", () => {
   it("normalizes sheet codes read from photos", () => {
     expect(normalizeCode("M-ADD10 · 3")).toBe("M-ADD10 · 003");
     expect(normalizeCode("m-add10-think 12")).toBe("M-ADD10-THINK · 012");
+    expect(normalizeCode("M-ADDSUB20-SPLIT2 · 4")).toBe("M-ADDSUB20-SPLIT2 · 004");
     expect(normalizeCode("sheet K-MATH-PAGE · 002 · kid:sam")).toBe("K-MATH-PAGE · 002");
     expect(normalizeCode("M-ADD10-003")).toBe("M-ADD10 · 003");
   });

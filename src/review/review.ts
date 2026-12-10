@@ -104,9 +104,9 @@ export async function loadPhoto(path: string): Promise<Extract<UserPart, { type:
   return { type: "image", mediaType, data: (await readFile(path)).toString("base64") };
 }
 
-/** Normalizes "M-ADD10 · 012", "M-ADD10 012", "m-add10-012" → "M-ADD10 · 012". */
+/** Normalizes "M-ADD10 · 012", "M-ADD10 012", "m-add10-012" → "M-ADD10 · 012"; keeps "-SPLIT2"-style suffixes. */
 export function normalizeCode(code: string): string {
-  const m = /([A-Z]-[A-Z0-9]+(?:-[A-Z]+)?)\D*(\d{1,4})/i.exec(code.trim());
+  const m = /([A-Z]-[A-Z0-9]+(?:-[A-Z]+[2-9]?)?)\D*(\d{1,4})/i.exec(code.trim());
   return m ? `${m[1]!.toUpperCase()} · ${m[2]!.padStart(3, "0")}` : code.trim();
 }
 
