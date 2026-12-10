@@ -493,6 +493,9 @@ function renderUnmatched() {
   });
 }
 
+/** PDFs shown as buttons up front; the rest sit under "Older PDFs". */
+const RECENT_PDFS = 6;
+
 function renderKids() {
   $("kids-wrap").innerHTML = STATE.children.map((c) => {
     const rows = c.subjects.map((s) => {
@@ -517,9 +520,13 @@ function renderKids() {
         + '<button class="btn btn-sm" data-preview="' + esc(c.id) + '|' + esc(s.subject) + '">Preview sheet</button>'
         + '</td></tr>';
     }).join("");
-    const pdfLinks = (c.pdfs || []).length
-      ? '<div class="fix-row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><span class="muted" style="font-size:12px">Recent PDFs (tap to print/save):</span> '
-        + c.pdfs.map((p) => '<a class="btn btn-sm" href="' + esc(p.url) + '" target="_blank" rel="noopener" style="text-decoration:none">📄 ' + esc(p.filename) + '</a>').join(" ")
+    const pdfs = c.pdfs || [];
+    const pdfLink = (p) => '<a class="btn btn-sm" href="' + esc(p.url) + '" target="_blank" rel="noopener" style="text-decoration:none">📄 ' + esc(p.filename) + '</a>';
+    const olderPdfs = pdfs.slice(RECENT_PDFS);
+    const pdfLinks = pdfs.length
+      ? '<div class="fix-row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)"><span class="muted" style="font-size:12px">Generated PDFs (tap to print/save):</span> '
+        + pdfs.slice(0, RECENT_PDFS).map(pdfLink).join(" ")
+        + (olderPdfs.length ? '<details style="width:100%;margin-top:6px"><summary class="muted" style="font-size:12px;cursor:pointer">Older PDFs (' + olderPdfs.length + ')</summary><div class="fix-row" style="margin-top:6px">' + olderPdfs.map(pdfLink).join(" ") + '</div></details>' : '')
         + '</div>'
       : '';
     return '<div class="card kid-card">'

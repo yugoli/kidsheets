@@ -7,7 +7,7 @@ import { runServe } from "../src/commands/serve.js";
 import { recordReview } from "../src/grading.js";
 import { createProgressStore, subjectProgress } from "../src/progress/store.js";
 import { isLoopbackHost, verifyPasscode, verifySessionToken } from "../src/web/auth.js";
-import { createWebHandler, safeSubpath } from "../src/web/server.js";
+import { createWebHandler, listPdfs, safeSubpath } from "../src/web/server.js";
 import { renderWebUi } from "../src/web/ui.js";
 
 describe("local web UI (kidsheets serve)", () => {
@@ -318,5 +318,33 @@ describe("review detail on phones", () => {
     expect(bp).toBeDefined();
     expect(html).toContain(`const NARROW_QUERY = "(max-width: ${bp}px)";`);
     expect(html).toMatch(/renderReviews\(\); revealDetailOnNarrow\(\);/);
+  });
+});
+
+describe("listPdfs", () => {
+  it("lists every generated PDF for a child, newest first, worksheets before their answer keys", async () => {
+    const out = await mkdtemp(join(tmpdir(), "ks-pdfs-"));
+    await mkdir(join(out, "sam"), { recursive: true });
+    const names = ["2026-11-27.pdf", "2026-11-27-answers.pdf", "2026-11-28.pdf", "2026-11-29.pdf", "2026-12-01.pdf", "2026-12-01_math.pdf", "2026-12-02.pdf", "2026-12-03.pdf", "2026-12-09.pdf", "binder-setup.pdf", "2026-12-09.html", ".hidden.pdf"];
+    await Promise.all(names.map((n) => writeFile(join(out, "sam", n), "%PDF-")));
+    const pdfs = await listPdfs(out, "sam");
+    expect(pdfs.map((p) => p.filename)).toEqual([
+      "2026-12-09.pdf",
+      "2026-12-03.pdf",
+      "2026-12-02.pdf",
+      "2026-12-01.pdf",
+      "2026-12-01_math.pdf",
+      "2026-11-29.pdf",
+      "2026-11-28.pdf",
+      "2026-11-27.pdf",
+      "2026-11-27-answers.pdf",
+      "binder-setup.pdf",
+    ]);
+    expect(pdfs[0]!.url).toBe("/api/pdf/sam/2026-12-09.pdf");
+  });
+
+  it("returns an empty list when the child has no output folder yet", async () => {
+    const out = await mkdtemp(join(tmpdir(), "ks-pdfs-"));
+    expect(await listPdfs(out, "nobody")).toEqual([]);
   });
 });

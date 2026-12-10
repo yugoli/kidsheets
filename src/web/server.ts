@@ -109,14 +109,28 @@ async function gradedPhotoMap(dataDir: string, childId: string): Promise<Map<str
   return map;
 }
 
-/** Recent generated worksheet PDFs for one child (newest first, up to 6). */
-async function recentPdfs(outputDir: string, childId: string): Promise<{ filename: string; url: string }[]> {
+const DATED_PDF = /^(\d{4}-\d{2}-\d{2})(.*)\.pdf$/i;
+
+/** Within one date: the full packet, then subject-only packets, then answer keys. */
+function pdfRank(rest: string): number {
+  if (/-answers$/i.test(rest)) return 2;
+  return rest ? 1 : 0;
+}
+
+function comparePdfNames(a: string, b: string): number {
+  const ma = DATED_PDF.exec(a);
+  const mb = DATED_PDF.exec(b);
+  if (ma && mb) return mb[1]!.localeCompare(ma[1]!) || pdfRank(ma[2]!) - pdfRank(mb[2]!) || a.localeCompare(b);
+  if (ma || mb) return ma ? -1 : 1; // dated packets before binder pages and other extras
+  return a.localeCompare(b);
+}
+
+/** Every generated PDF for one child: newest day first, worksheets before their answer keys, undated extras last. */
+export async function listPdfs(outputDir: string, childId: string): Promise<{ filename: string; url: string }[]> {
   const dir = join(outputDir, childId);
   const names = (await readdir(dir).catch(() => [] as string[]))
     .filter((n) => !n.startsWith(".") && n.toLowerCase().endsWith(".pdf"))
-    .sort()
-    .reverse()
-    .slice(0, 6);
+    .sort(comparePdfNames);
   return names.map((filename) => ({ filename, url: `/api/pdf/${encodeURIComponent(childId)}/${encodeURIComponent(filename)}` }));
 }
 
@@ -144,7 +158,7 @@ async function buildState(opts: WebServerOptions) {
       store.listSheets(child.id),
       store.listReviews(child.id),
       gradedPhotoMap(opts.dataDir, child.id),
-      recentPdfs(config.output.dir, child.id),
+      listPdfs(config.output.dir, child.id),
     ]);
     const sheetByCode = new Map(sheets.map((s) => [s.code, s]));
 
