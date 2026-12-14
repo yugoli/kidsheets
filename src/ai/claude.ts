@@ -5,11 +5,11 @@ import { costUsd } from "../usage/pricing.js";
 
 export const CLAUDE_MODEL = "claude-opus-5-5";
 /**
- * Per-purpose model tiering: reserve Opus for handwriting vision grading, use Sonnet for
- * worksheet text & weekly insights, and Haiku for simple printed-header fallback reads.
+ * Per-purpose model tiering: use Sonnet for grading, worksheet text & weekly insights,
+ * and Haiku for simple printed-header fallback reads.
  */
 export const CLAUDE_MODELS: Readonly<Record<string, string>> = {
-  grade: "claude-opus-5-5",
+  grade: "claude-sonnet-5-5",
   text: "claude-sonnet-5-5",
   insights: "claude-sonnet-5-5",
   identify: "claude-haiku-5-5",

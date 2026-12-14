@@ -57,7 +57,7 @@ describe("claudeJson usage logging", () => {
       withUsage({ tags: { childId: "sam" } }, () => call(stubClient({}), { describe: (r) => ({ ok: r.ok }) })),
     );
     const [e] = await loadUsage(logPath);
-    expect(e).toMatchObject({ purpose: "grade", requestedModel: "claude-opus-5-5", model: "claude-opus-5-5", outcome: "ok", fallback: false, inputTokens: 2000, outputTokens: 500, tags: { job: "grade", photo: "a.jpg", childId: "sam" }, meta: { ok: true } });
+    expect(e).toMatchObject({ purpose: "grade", requestedModel: "claude-sonnet-5-5", model: "claude-opus-5-5", outcome: "ok", fallback: false, inputTokens: 2000, outputTokens: 500, tags: { job: "grade", photo: "a.jpg", childId: "sam" }, meta: { ok: true } });
     expect(e!.costUsd).toBeCloseTo((2000 * 4 + 500 * 20) / 1e6, 9);
     expect(e!.latencyMs).toBeGreaterThanOrEqual(0);
   });

@@ -126,7 +126,7 @@ describe("claudeJson", () => {
     expect(seen[0]).toMatchObject({ model: "claude-opus-5-5", fallbacks: "default", output_config: { format: { type: "json_schema" } } });
   });
 
-  it("tiers models by purpose (Haiku for identify, Sonnet for text/insights, Opus for grade)", async () => {
+  it("tiers models by purpose (Haiku for identify, Sonnet for text/insights/grade)", async () => {
     const seen: { model?: string }[] = [];
     const client = stub({ stop_reason: "end_turn", content: [{ type: "text", text: '{"ok":true}' }] }, seen as unknown[]);
     const base = { system: "s", parts: [{ type: "text" as const, text: "hi" }], schema: { type: "object" }, parse };
@@ -139,7 +139,7 @@ describe("claudeJson", () => {
       "claude-haiku-5-5",
       "claude-sonnet-5-5",
       "claude-sonnet-5-5",
-      "claude-opus-5-5",
+      "claude-sonnet-5-5",
       "claude-opus-5-5",
     ]);
   });
