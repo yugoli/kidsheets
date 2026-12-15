@@ -174,6 +174,20 @@ describe("several split sheets in one day", () => {
     expect(only).toEqual(expect.arrayContaining(["78 + 66", "16 − 12"]));
   });
 
+  it("omits the worked example on the 2nd+ split sheet and fills the space with more problems", () => {
+    for (const d of [3, 6, 7, 10]) {
+      const [first, second] = splitSheets(makeCtx("math", "M-ADDSUB20", { difficulty: d }), 2);
+      expect(first!.body).toContain("split-example");
+      expect(second!.body).not.toContain("split-example");
+      expect(second!.body).not.toContain("Example");
+      expect(second!.answers.length).toBeGreaterThan(first!.answers.length);
+      const secondHeight = problemsOf(second!.answers)
+        .map((p) => p.split(" "))
+        .reduce((sum, [a, op, b]) => sum + rowHeightPx(makeProblem(Number(a), op as "+" | "−", Number(b))!), 0);
+      expect(secondHeight).toBeLessThanOrEqual(SPLIT_BUDGET_PX);
+    }
+  });
+
   it("varies the middle step so no two problems in a day split the same way", () => {
     for (let seed = 0; seed < 20; seed++) {
       const ctx = makeCtx("math", "M-ADDSUB20", { difficulty: 7, sheetIndex: seed });

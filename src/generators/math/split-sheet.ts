@@ -1,3 +1,4 @@
+import { scale } from "../../core/difficulty.js";
 import { html, type RawHtml } from "../../core/html.js";
 import type { Sheet } from "../../core/schema.js";
 import { sheetCode, type GenContext } from "../types.js";
@@ -33,11 +34,12 @@ export function rowHeightPx(p: SplitProblem): number {
 }
 
 /**
- * Drop the easiest problems until the example and problems fit (keeping at least two).
+ * Drop the easiest problems until the (optional) example and problems fit (keeping at least two).
  * Problems listed in `protect` (missed facts under review) go last.
  */
-export function fitToPage(example: SplitProblem, problems: readonly SplitProblem[], protect: ReadonlySet<string> = new Set()): SplitProblem[] {
-  const total = (ps: readonly SplitProblem[]) => rowHeightPx(example) + EXAMPLE_FRAME_PX + ps.reduce((sum, p) => sum + rowHeightPx(p), 0);
+export function fitToPage(example: SplitProblem | undefined, problems: readonly SplitProblem[], protect: ReadonlySet<string> = new Set()): SplitProblem[] {
+  const examplePx = example ? rowHeightPx(example) + EXAMPLE_FRAME_PX : 0;
+  const total = (ps: readonly SplitProblem[]) => examplePx + ps.reduce((sum, p) => sum + rowHeightPx(p), 0);
   let kept = [...problems];
   while (kept.length > 2 && total(kept) > SPLIT_BUDGET_PX) {
     const drop = Math.max(0, kept.findIndex((p) => !protect.has(problemKey(p))));
@@ -78,16 +80,19 @@ function recentSplitKeys(keys: ReadonlySet<string> | undefined): ReadonlySet<str
   return out;
 }
 
-function buildSplitSheet(ctx: GenContext, nth: number, opts: SplitSheetOptions): { sheet: Sheet; used: SplitProblem[] } {
+function buildSplitSheet(ctx: GenContext, nth: number, opts: SplitSheetOptions): { sheet: Sheet; used: SplitProblem[]; exampleKey?: string } {
   const d = ctx.difficulty;
+  const showExample = nth <= 1;
   const [ea, eop, eb] = EXAMPLES[hardestKind(ctx.level.id, d)];
-  const example = makeProblem(ea, eop, eb)!;
-  const avoid = new Set([...(opts.avoid ?? []), problemKey(example)]);
+  const example = showExample ? makeProblem(ea, eop, eb)! : undefined;
+  const exampleKey = example ? problemKey(example) : undefined;
+  const avoid = new Set([...(opts.avoid ?? []), ...(exampleKey ? [exampleKey] : [])]);
   const focus = opts.focus ?? ctx.focus;
   const protect = new Set(focus.map((f) => f.replace(/\s+/g, "").replace("-", "−")));
-  const problems = fitToPage(example, splitProblems({ levelId: ctx.level.id, difficulty: d, rng: ctx.rng, focus, avoid, recent: opts.recent }), protect);
+  const count = showExample ? undefined : scale(d, 5, 6);
+  const problems = fitToPage(example, splitProblems({ levelId: ctx.level.id, difficulty: d, rng: ctx.rng, focus, count, avoid, recent: opts.recent }), protect);
   const items = problems.map((p, i) => problemHtml(p, html`<span class="pnum">(${i + 1})</span>`, false, d < HINT_BELOW));
-  const body = html`<div class="split-example">${problemHtml(example, html`<b>Example</b>`, true, false)}</div>${items}`;
+  const body = example ? html`<div class="split-example">${problemHtml(example, html`<b>Example</b>`, true, false)}</div>${items}` : html`${items}`;
   const sheet: Sheet = {
     code: sheetCode(ctx, splitSuffix(nth)),
     subject: "math",
@@ -100,7 +105,7 @@ function buildSplitSheet(ctx: GenContext, nth: number, opts: SplitSheetOptions):
     targetMinutes: 10,
     usedKeys: problems.map((p) => `split:${problemKey(p)}`),
   };
-  return { sheet, used: problems };
+  return { sheet, used: problems, exampleKey };
 }
 
 export function splitSheet(ctx: GenContext, nth = 1): Sheet {
@@ -122,8 +127,8 @@ export function splitSheets(ctx: GenContext, count: number): Sheet[] {
   const recent = recentSplitKeys(ctx.recentKeys);
   let avoid: ReadonlySet<string> = new Set();
   for (let nth = 1; nth <= count; nth++) {
-    const { sheet, used } = buildSplitSheet(ctx, nth, { focus: focusFor(ctx.focus, nth, count), avoid, recent });
-    avoid = new Set([...avoid, ...used.map(problemKey), ...used.flatMap(shapeKeys)]);
+    const { sheet, used, exampleKey } = buildSplitSheet(ctx, nth, { focus: focusFor(ctx.focus, nth, count), avoid, recent });
+    avoid = new Set([...avoid, ...(exampleKey ? [exampleKey] : []), ...used.map(problemKey), ...used.flatMap(shapeKeys)]);
     out.push(sheet);
   }
   return out;

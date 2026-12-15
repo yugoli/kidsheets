@@ -236,6 +236,8 @@ export function splitProblems(opts: {
   difficulty: number;
   rng: Rng;
   focus: readonly string[];
+  /** Override problem count (e.g. continuation split sheets without a worked example fit more). */
+  count?: number;
   /** Problem and shape keys already used today (problemKey / shapeKey); these are skipped. */
   avoid?: ReadonlySet<string>;
   /** Problem keys used on earlier days of the same packet; skipped for fresh problems while space allows. */
@@ -244,7 +246,7 @@ export function splitProblems(opts: {
   const { levelId, difficulty: d, rng } = opts;
   const avoid = opts.avoid ?? new Set<string>();
   const recent = opts.recent ?? new Set<string>();
-  const count = scale(d, 3, 4);
+  const count = opts.count ?? scale(d, 3, 4);
   const review = focusProblems(opts.focus)
     .filter((p) => !avoid.has(problemKey(p)))
     .slice(0, 2);
