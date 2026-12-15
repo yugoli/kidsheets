@@ -178,10 +178,10 @@ const review: Review = {
   correct: 8,
   total: 10,
   minutes: 7,
-  items: [{ item: "(2) 7+5", childAnswer: "11", correct: false, note: "counted on from 7 including 7" }],
+  items: [{ item: "(2) 7+3", childAnswer: "9", correct: false, note: "counted on from 7 including 7" }],
   strengths: ["neat digits"],
   struggles: ["counting on"],
-  focusAdd: ["7+5", "8+6"],
+  focusAdd: ["7+3", "6+4"],
   focusMastered: [],
   handwriting: "clear",
   stars: 2,
@@ -210,9 +210,9 @@ describe("photo review loop", () => {
     const p = applyReview(EMPTY_PROGRESS, record, review, "2026-11-28");
     const sp = subjectProgress(p, "sam", "math");
     expect(sp.scores[0]).toMatchObject({ correct: 8, total: 10, minutes: 7, source: "review" });
-    expect(sp.focus).toEqual(["7+5", "8+6"]);
+    expect(sp.focus).toEqual(["7+3", "6+4"]);
     const next = await buildPacket({ config, child: config.children[0]!, progress: p, days: 1, startDate: "2026-11-28", ai: {}, subjects: ["math"] });
-    expect(next.sheets[0]!.sheet.body).toMatch(/<span>7<\/span> \+ <span>5<\/span>/);
+    expect(next.sheets[0]!.sheet.body).toMatch(/<span>7<\/span> \+ <span>3<\/span>/);
   });
 
   it("grades photos against the saved answer key via Claude and includes correction hints", async () => {

@@ -50,6 +50,8 @@ export interface GenContext {
   readonly learning?: readonly string[];
   /** Chinese: characters already taught on earlier sheets (prevents skips/repeats when difficulty changes). */
   readonly taught?: readonly string[];
+  /** Problem keys already used on earlier days of the same multi-day packet (generators avoid them when possible). */
+  readonly recentKeys?: ReadonlySet<string>;
 }
 
 export type Generator = (ctx: GenContext) => Promise<readonly Sheet[]>;

@@ -102,6 +102,8 @@ export interface Sheet {
   readonly taught?: readonly string[];
   /** Internal legacy bootstrap: characters already taught on earlier sheets before tracking began. */
   readonly taughtPrior?: readonly string[];
+  /** Internal packet-level problem keys used on this sheet, so multi-day packets avoid repeating them. */
+  readonly usedKeys?: readonly string[];
 }
 
 export interface ChildRef {

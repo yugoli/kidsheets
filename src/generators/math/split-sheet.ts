@@ -66,6 +66,16 @@ export const splitSuffix = (nth: number): string => (nth <= 1 ? "-SPLIT" : `-SPL
 interface SplitSheetOptions {
   readonly focus?: readonly string[];
   readonly avoid?: ReadonlySet<string>;
+  readonly recent?: ReadonlySet<string>;
+}
+
+function recentSplitKeys(keys: ReadonlySet<string> | undefined): ReadonlySet<string> {
+  if (!keys || keys.size === 0) return new Set();
+  const out = new Set<string>();
+  for (const k of keys) {
+    if (k.startsWith("split:")) out.add(k.slice(6));
+  }
+  return out;
 }
 
 function buildSplitSheet(ctx: GenContext, nth: number, opts: SplitSheetOptions): { sheet: Sheet; used: SplitProblem[] } {
@@ -75,7 +85,7 @@ function buildSplitSheet(ctx: GenContext, nth: number, opts: SplitSheetOptions):
   const avoid = new Set([...(opts.avoid ?? []), problemKey(example)]);
   const focus = opts.focus ?? ctx.focus;
   const protect = new Set(focus.map((f) => f.replace(/\s+/g, "").replace("-", "−")));
-  const problems = fitToPage(example, splitProblems({ levelId: ctx.level.id, difficulty: d, rng: ctx.rng, focus, avoid }), protect);
+  const problems = fitToPage(example, splitProblems({ levelId: ctx.level.id, difficulty: d, rng: ctx.rng, focus, avoid, recent: opts.recent }), protect);
   const items = problems.map((p, i) => problemHtml(p, html`<span class="pnum">(${i + 1})</span>`, false, d < HINT_BELOW));
   const body = html`<div class="split-example">${problemHtml(example, html`<b>Example</b>`, true, false)}</div>${items}`;
   const sheet: Sheet = {
@@ -88,12 +98,13 @@ function buildSplitSheet(ctx: GenContext, nth: number, opts: SplitSheetOptions):
     scoreTotal: problems.length,
     parentNote: "Have your child say each step out loud: “40 and 50 is 90, 7 and 7 is 14, that's 10 and 4.” Point to the branches as you go. The circles and middle lines matter more than the last box.",
     targetMinutes: 10,
+    usedKeys: problems.map((p) => `split:${problemKey(p)}`),
   };
   return { sheet, used: problems };
 }
 
 export function splitSheet(ctx: GenContext, nth = 1): Sheet {
-  return buildSplitSheet(ctx, nth, {}).sheet;
+  return buildSplitSheet(ctx, nth, { recent: recentSplitKeys(ctx.recentKeys) }).sheet;
 }
 
 /** Math focus tokens like "78+66" go round-robin to the day's sheets, so each missed fact shows up once. */
@@ -108,9 +119,10 @@ const focusFor = (focus: readonly string[], nth: number, count: number) => {
  */
 export function splitSheets(ctx: GenContext, count: number): Sheet[] {
   const out: Sheet[] = [];
+  const recent = recentSplitKeys(ctx.recentKeys);
   let avoid: ReadonlySet<string> = new Set();
   for (let nth = 1; nth <= count; nth++) {
-    const { sheet, used } = buildSplitSheet(ctx, nth, { focus: focusFor(ctx.focus, nth, count), avoid });
+    const { sheet, used } = buildSplitSheet(ctx, nth, { focus: focusFor(ctx.focus, nth, count), avoid, recent });
     avoid = new Set([...avoid, ...used.map(problemKey), ...used.flatMap(shapeKeys)]);
     out.push(sheet);
   }

@@ -11,6 +11,9 @@ import {
 import { reasoningProblems } from "../src/generators/math/reasoning.js";
 import { makeCtx } from "./helpers.js";
 import { mathGenerators } from "../src/generators/math/index.js";
+import { parseFamilyConfig } from "../src/core/config.js";
+import { buildPacket, paceFocus } from "../src/packet.js";
+import { EMPTY_PROGRESS, updateFocus } from "../src/progress/store.js";
 
 const rng = () => createRng(123);
 
@@ -173,8 +176,89 @@ describe("focus from photo reviews", () => {
     expect(sheet!.body).toMatch(/<span>7<\/span> \+ <span>3<\/span>/);
     expect(sheet!.body).toMatch(/<span>6<\/span> \+ <span>4<\/span>/);
   });
+  it("filters out out-of-range or wrong-op focus facts and never duplicates them on the sheet", async () => {
+    for (let seed = 0; seed < 10; seed++) {
+      const [sheet] = await mathGenerators["math.arith"]!(
+        makeCtx("math", "M-ADDSUB20", { style: "kumon", difficulty: 7, sheetIndex: seed, focus: ["78+66", "16-12", "16-12", "17-9"] }),
+      );
+      expect(sheet!.body).not.toMatch(/<span>78<\/span>/);
+      expect(sheet!.answers.every((a) => Number(a.split(") ")[1]) <= 20)).toBe(true);
+      expect(sheet!.usedKeys).toBeDefined();
+      expect(new Set(sheet!.usedKeys).size).toBe(sheet!.usedKeys!.length);
+    }
+    const [addOnly] = await mathGenerators["math.arith"]!(
+      makeCtx("math", "M-ADD10", { style: "kumon", difficulty: 5, focus: ["7+3", "9-4", "8+5"] }),
+    );
+    expect(addOnly!.body).toMatch(/<span>7<\/span> \+ <span>3<\/span>/);
+    expect(addOnly!.body).not.toMatch(/<span>9<\/span> − <span>4<\/span>/);
+    expect(addOnly!.body).not.toMatch(/<span>8<\/span> \+ <span>5<\/span>/);
+  });
   it("leads with focused reasoning kinds", () => {
     const ps = reasoningProblems({ difficulty: 2, max: 10, rng: createRng(5), focusKinds: ["balance"] });
     expect(ps[0]!.kind).toBe("balance");
+  });
+});
+
+describe("deduplication within sheets and across multi-day packets", () => {
+  it("countSheet produces distinct counts when range allows", async () => {
+    for (let seed = 0; seed < 15; seed++) {
+      const [sheet] = await mathGenerators["math.count"]!(makeCtx("math", "M-COUNT", { difficulty: 3, style: "kumon", sheetIndex: seed }));
+      const counts = sheet!.answers.map((a) => Number(a.split(". ")[1]));
+      expect(new Set(counts).size).toBe(counts.length);
+    }
+  });
+
+  it("compareProblems and sequenceRows avoid duplicate problems on a sheet", () => {
+    for (let seed = 0; seed < 15; seed++) {
+      const cmp = compareProblems(4, createRng(seed));
+      const cmpKeys = cmp.map((p) => `${Math.min(p.left, p.right)}:${Math.max(p.left, p.right)}`);
+      expect(new Set(cmpKeys).size).toBe(cmpKeys.length);
+
+      const seq = sequenceRows(5, createRng(seed));
+      const seqKeys = seq.map((r) => r.full.join(","));
+      expect(new Set(seqKeys).size).toBe(seqKeys.length);
+    }
+  });
+
+  it("paceFocus spaces focus items across multi-day packets without consecutive repeats", () => {
+    const focus = ["78+66", "16-12", "kind:missing"];
+    expect(paceFocus(focus, 0, 1)).toEqual(focus);
+    const week = Array.from({ length: 5 }, (_, d) => paceFocus(focus, d, 5));
+    for (const item of focus) {
+      const days = week.flatMap((list, d) => (list.includes(item) ? [d] : []));
+      expect(days).toHaveLength(2);
+      expect(Math.abs(days[1]! - days[0]!)).toBeGreaterThan(1);
+    }
+  });
+
+  it("avoids repeating drill and split problems across a 5-day packet", async () => {
+    const cfg = parseFamilyConfig(`children:
+  - id: kid
+    name: Kid
+    age: 6
+    subjects:
+      math: { level: M-ADDSUB20, difficulty: 7, style: mixed, splitPerDay: 2 }
+`);
+    const progress = updateFocus(EMPTY_PROGRESS, "kid", "math", ["78+66", "16-12"]);
+    const pkt = await buildPacket({ config: cfg, child: cfg.children[0]!, progress, days: 5, startDate: "2026-12-14", ai: {} });
+
+    const splitSheetsAll = pkt.sheets.filter((s) => s.sheet.code.includes("-SPLIT"));
+    const nonFocusSplit = splitSheetsAll.flatMap((s) =>
+      (s.sheet.usedKeys ?? []).filter((k) => k !== "split:78+66" && k !== "split:16−12"),
+    );
+    expect(new Set(nonFocusSplit).size).toBe(nonFocusSplit.length);
+
+    // Focus split problems appear on 2 spaced days, not all 5.
+    const daysWith78 = splitSheetsAll.filter((s) => s.sheet.usedKeys?.includes("split:78+66")).map((s) => s.date);
+    expect(daysWith78).toHaveLength(2);
+
+    // Non-focus arithmetic drill facts do not repeat across the 5-day packet.
+    const arithSheetsAll = pkt.sheets.filter((s) => s.sheet.code.startsWith("M-ADDSUB20 ·"));
+    const nonFocusArith = arithSheetsAll.flatMap((s) =>
+      (s.sheet.usedKeys ?? []).filter((k) => k !== "arith:16-12"),
+    );
+    expect(new Set(nonFocusArith).size).toBe(nonFocusArith.length);
+    // Out-of-range 78+66 never leaks into within-20 drill.
+    expect(arithSheetsAll.every((s) => !s.sheet.usedKeys?.includes("arith:78+66"))).toBe(true);
   });
 });

@@ -14,14 +14,34 @@ export interface Fact {
 
 export type ArithOp = "add" | "sub" | "mixed";
 
-/** Generate up to `count` items, skipping duplicates when the space allows it. */
-function unique<T>(count: number, make: () => T, key: (t: T) => string, attempts = count * 20): T[] {
+export interface UniqueOptions {
+  readonly attempts?: number;
+  /** Keys that must not be generated (e.g. focus facts already placed on this sheet). */
+  readonly avoid?: ReadonlySet<string>;
+  /** Keys used on earlier days of the same packet — skipped while space allows, then relaxed. */
+  readonly preferAvoid?: ReadonlySet<string>;
+}
+
+/** Generate up to `count` items, skipping duplicates and recent packet items when the space allows it. */
+function unique<T>(count: number, make: () => T, key: (t: T) => string, opts: UniqueOptions = {}): T[] {
+  const attempts = opts.attempts ?? count * 20;
+  const { avoid, preferAvoid } = opts;
   const seen = new Set<string>();
   const out: T[] = [];
+  if (preferAvoid && preferAvoid.size > 0) {
+    for (let i = 0; i < attempts && out.length < count; i++) {
+      const item = make();
+      const k = key(item);
+      if (!seen.has(k) && !avoid?.has(k) && !preferAvoid.has(k)) {
+        seen.add(k);
+        out.push(item);
+      }
+    }
+  }
   for (let i = 0; i < attempts && out.length < count; i++) {
     const item = make();
     const k = key(item);
-    if (!seen.has(k)) {
+    if (!seen.has(k) && !avoid?.has(k)) {
       seen.add(k);
       out.push(item);
     }
@@ -31,7 +51,15 @@ function unique<T>(count: number, make: () => T, key: (t: T) => string, attempts
   return out;
 }
 
-export function arithFacts(opts: { op: ArithOp; max: number; difficulty: number; rng: Rng; count?: number }): Fact[] {
+export function arithFacts(opts: {
+  op: ArithOp;
+  max: number;
+  difficulty: number;
+  rng: Rng;
+  count?: number;
+  avoid?: ReadonlySet<string>;
+  preferAvoid?: ReadonlySet<string>;
+}): Fact[] {
   const { op, max, difficulty: d, rng } = opts;
   const count = opts.count ?? scale(d, 10, 30);
   const bMax = Math.max(1, scale(d, 2, max));
@@ -51,7 +79,7 @@ export function arithFacts(opts: { op: ArithOp; max: number; difficulty: number;
     const a = rng.int(Math.max(b, 1), max);
     return { a, b, c: a - b, op: "-", missing };
   };
-  return unique(count, make, (f) => `${f.a}${f.op}${f.b}${f.missing}`);
+  return unique(count, make, (f) => `${f.a}${f.op}${f.b}`, { avoid: opts.avoid, preferAvoid: opts.preferAvoid });
 }
 
 export interface TwoDigit {
@@ -61,7 +89,7 @@ export interface TwoDigit {
   readonly op: "+" | "-";
 }
 
-export function twoDigitProblems(difficulty: number, rng: Rng): TwoDigit[] {
+export function twoDigitProblems(difficulty: number, rng: Rng, preferAvoid?: ReadonlySet<string>): TwoDigit[] {
   const d = difficulty;
   const count = scale(d, 8, 20);
   const regroup = d >= 6;
@@ -80,7 +108,7 @@ export function twoDigitProblems(difficulty: number, rng: Rng): TwoDigit[] {
       }
     }
   };
-  return unique(count, make, (p) => `${p.a}${p.op}${p.b}`);
+  return unique(count, make, (p) => `${p.a}${p.op}${p.b}`, { preferAvoid });
 }
 
 export interface Bond {
@@ -90,7 +118,7 @@ export interface Bond {
   readonly hidden: "whole" | "partA" | "partB";
 }
 
-export function bondProblems(difficulty: number, rng: Rng): Bond[] {
+export function bondProblems(difficulty: number, rng: Rng, preferAvoid?: ReadonlySet<string>): Bond[] {
   const d = difficulty;
   const maxWhole = d >= 9 ? 20 : scale(d, 5, 10);
   const make = (): Bond => {
@@ -99,7 +127,7 @@ export function bondProblems(difficulty: number, rng: Rng): Bond[] {
     const hidden = d >= 4 ? rng.pick(["whole", "partA", "partB"] as const) : "partB";
     return { whole, partA, partB: whole - partA, hidden };
   };
-  return unique(scale(d, 6, 12), make, (b) => `${b.whole}-${b.partA}-${b.hidden}`);
+  return unique(scale(d, 6, 12), make, (b) => `${b.whole}-${b.partA}-${b.hidden}`, { preferAvoid });
 }
 
 export interface SequenceRow {
@@ -108,13 +136,13 @@ export interface SequenceRow {
   readonly answers: readonly number[];
 }
 
-export function sequenceRows(difficulty: number, rng: Rng): SequenceRow[] {
+export function sequenceRows(difficulty: number, rng: Rng, preferAvoid?: ReadonlySet<string>): SequenceRow[] {
   const d = difficulty;
   const len = 6;
   const max = scale(d, 10, 100);
   const steps = [1, ...(d >= 7 ? [-1] : []), ...(d >= 8 ? [2] : []), ...(d >= 9 ? [5] : []), ...(d >= 10 ? [10] : [])];
   const blanksPerRow = scale(d, 1, 3);
-  return Array.from({ length: scale(d, 6, 10) }, () => {
+  const make = (): SequenceRow => {
     const step = rng.pick(steps);
     const span = Math.abs(step) * (len - 1);
     const lo = step > 0 ? 0 : span;
@@ -125,7 +153,8 @@ export function sequenceRows(difficulty: number, rng: Rng): SequenceRow[] {
     const blankIdx = new Set(rng.sample([1, 2, 3, 4, 5], blanksPerRow));
     const cells = full.map((v, i) => (blankIdx.has(i) ? null : v));
     return { full, cells, answers: full.filter((_, i) => blankIdx.has(i)) };
-  });
+  };
+  return unique(scale(d, 6, 10), make, (r) => r.full.join(","), { preferAvoid });
 }
 
 export interface Compare {
@@ -134,14 +163,15 @@ export interface Compare {
   readonly answer: ">" | "<" | "=";
 }
 
-export function compareProblems(difficulty: number, rng: Rng): Compare[] {
+export function compareProblems(difficulty: number, rng: Rng, preferAvoid?: ReadonlySet<string>): Compare[] {
   const d = difficulty;
   const max = d <= 4 ? scale(d, 5, 10) : scale(d, 10, 100);
-  return Array.from({ length: scale(d, 6, 12) }, () => {
+  const make = (): Compare => {
     const left = rng.int(1, max);
     const right = rng.chance(0.15) ? left : rng.int(1, max);
     return { left, right, answer: left > right ? ">" : left < right ? "<" : "=" };
-  });
+  };
+  return unique(scale(d, 6, 12), make, (p) => `${Math.min(p.left, p.right)}:${Math.max(p.left, p.right)}`, { preferAvoid });
 }
 
 export interface Groups {
@@ -151,7 +181,7 @@ export interface Groups {
   readonly form: "picture" | "skip" | "fact";
 }
 
-export function groupProblems(difficulty: number, rng: Rng): Groups[] {
+export function groupProblems(difficulty: number, rng: Rng, preferAvoid?: ReadonlySet<string>): Groups[] {
   const d = difficulty;
   const form: Groups["form"] = d <= 3 ? "picture" : d <= 6 ? "skip" : "fact";
   const sizes = d <= 6 ? [2, 5, 10] : d <= 8 ? [2, 3, 5, 10] : [2, 3, 4, 5, 10];
@@ -161,5 +191,5 @@ export function groupProblems(difficulty: number, rng: Rng): Groups[] {
     const groups = rng.int(2, maxGroups);
     return { groups, size, answer: groups * size, form };
   };
-  return unique(scale(d, 6, 15), make, (g) => `${g.groups}x${g.size}`);
+  return unique(scale(d, 6, 15), make, (g) => `${g.groups}x${g.size}`, { preferAvoid });
 }

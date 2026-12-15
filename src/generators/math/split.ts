@@ -238,9 +238,12 @@ export function splitProblems(opts: {
   focus: readonly string[];
   /** Problem and shape keys already used today (problemKey / shapeKey); these are skipped. */
   avoid?: ReadonlySet<string>;
+  /** Problem keys used on earlier days of the same packet; skipped for fresh problems while space allows. */
+  recent?: ReadonlySet<string>;
 }): SplitProblem[] {
   const { levelId, difficulty: d, rng } = opts;
   const avoid = opts.avoid ?? new Set<string>();
+  const recent = opts.recent ?? new Set<string>();
   const count = scale(d, 3, 4);
   const review = focusProblems(opts.focus)
     .filter((p) => !avoid.has(problemKey(p)))
@@ -252,7 +255,8 @@ export function splitProblems(opts: {
   for (let i = 0, tries = 0; fresh.length < count - review.length && tries < MAX_TRIES; tries++) {
     const [a, op, b] = makeFor(kinds[i % kinds.length]!, rng);
     const p = makeProblem(a, op, b);
-    if (!p || seen.has(problemKey(p)) || (tries < SHAPE_TRIES && shapeKeys(p).some((k) => seen.has(k)))) continue;
+    if (!p || seen.has(problemKey(p))) continue;
+    if (tries < SHAPE_TRIES && (recent.has(problemKey(p)) || shapeKeys(p).some((k) => seen.has(k)))) continue;
     [problemKey(p), ...shapeKeys(p)].forEach((k) => seen.add(k));
     fresh.push(p);
     i++;

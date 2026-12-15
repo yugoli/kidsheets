@@ -38,6 +38,26 @@ export function addDays(isoDate: string, days: number): string {
 }
 
 /**
+ * Space focus items across a multi-day packet so missed problems come back on non-consecutive days
+ * instead of hammering the exact same items every single day before any sheet is graded.
+ * Single-day packets always receive every focus item.
+ */
+export function paceFocus(focus: readonly string[], day: number, totalDays: number): string[] {
+  if (totalDays <= 1 || focus.length === 0) return [...focus];
+  const pick = (items: readonly string[]): string[] => {
+    const stride = totalDays >= 4 ? Math.ceil(totalDays / 2) : 0;
+    return items.filter((_, i) => {
+      const first = i % totalDays;
+      if (day === first) return true;
+      return stride > 0 && day === (first + stride) % totalDays;
+    });
+  };
+  const facts = focus.filter((t) => !t.startsWith("kind:"));
+  const kinds = focus.filter((t) => t.startsWith("kind:"));
+  return [...pick(facts), ...pick(kinds)];
+}
+
+/**
  * Build `days` worth of sheets for one child. Pure with respect to storage: returns the
  * new progress (counters bumped) and sheet records; the caller decides whether to save.
  */
@@ -82,6 +102,7 @@ export async function buildPacket(opts: {
       const settings = child.subjects[subject]!;
       const level = getLevel(subject, settings.level);
       const sp = subjectProgress(progress, child.id, subject);
+      const dayFocus = subject === "math" ? paceFocus(sp.focus, day, opts.days) : sp.focus;
       for (let n = 0; n < settings.sheetsPerDay; n++) {
         const sheetIndex = counterFor(progress, child.id, subject, level.id);
         slots.push({
@@ -94,7 +115,7 @@ export async function buildPacket(opts: {
           sheetIndex,
           known: hanChars(settings.known),
           learning: hanChars(settings.learning),
-          focus: sp.focus,
+          focus: dayFocus,
           produced: [],
           warnings: [],
         });
@@ -103,7 +124,7 @@ export async function buildPacket(opts: {
     }
   }
 
-  const runSlot = async (slot: Slot, taught?: readonly string[]) => {
+  const runSlot = async (slot: Slot, extra?: { taught?: readonly string[]; recentKeys?: ReadonlySet<string> }) => {
     const ctx: GenContext = {
       child: { id: child.id, name: child.name, age: child.age, reads: child.reads },
       level: slot.level,
@@ -118,21 +139,34 @@ export async function buildPacket(opts: {
       focus: slot.focus,
       known: slot.known,
       learning: slot.learning,
-      ...(taught !== undefined ? { taught } : {}),
+      ...(extra?.taught !== undefined ? { taught: extra.taught } : {}),
+      ...(extra?.recentKeys !== undefined ? { recentKeys: extra.recentKeys } : {}),
     };
     slot.produced = await getGenerator(slot.level.generator)(ctx);
   };
 
-  // Chinese C-WORDS carries taught characters from day to day, so run Chinese slots sequentially;
-  // all other slots are independent and run with bounded concurrency to speed up AI generation.
+  // Chinese C-WORDS carries taught characters from day to day, and math carries used problem keys across
+  // days in a packet so problems don't repeat; other slots run with bounded concurrency for AI calls.
   const chineseSlots = slots.filter((s) => s.subject === "chinese");
-  const otherSlots = slots.filter((s) => s.subject !== "chinese");
+  const mathSlots = slots.filter((s) => s.subject === "math");
+  const otherSlots = slots.filter((s) => s.subject !== "chinese" && s.subject !== "math");
   const tasks: (() => Promise<void>)[] = otherSlots.map((slot) => () => runSlot(slot));
+  if (mathSlots.length) {
+    tasks.push(async () => {
+      const seenMath = new Set<string>();
+      for (const slot of mathSlots) {
+        await runSlot(slot, { recentKeys: new Set(seenMath) });
+        for (const sh of slot.produced) {
+          sh.usedKeys?.forEach((k) => seenMath.add(k));
+        }
+      }
+    });
+  }
   if (chineseSlots.length) {
     tasks.push(async () => {
       let taught: string[] | undefined = subjectProgress(opts.progress, child.id, "chinese").taught ? [...subjectProgress(opts.progress, child.id, "chinese").taught!] : undefined;
       for (const slot of chineseSlots) {
-        await runSlot(slot, taught ?? []);
+        await runSlot(slot, { taught: taught ?? [] });
         const added = slot.produced.flatMap((sh) => [...(sh.taughtPrior ?? []), ...(sh.taught ?? [])]);
         if (added.length) taught = [...new Set([...(taught ?? []), ...added])];
       }
